@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uganda Watershed Prioritization (IPT)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Uganda Watershed Prioritization</h1>
+    <p>Multi-criteria scoring of 2,057 Level 12 sub-watersheds (InVEST v03/v04_SLM01, LGMSD PA 2025 &amp; Tourism PA13) &mdash; filter, re-weight and map priorities</p>
+  </div>
+  <div class="kpis">
+    <div><span id="kpiN">0</span><small>watersheds shown</small></div>
+    <div><span id="kpiArea">0.0</span><small>area (M ha)</small></div>
+    <div><span id="kpiT1">0</span><small>Tier 1 watersheds</small></div>
+    <div><span id="kpiCrit">0</span><small>active criteria</small></div>
+  </div>
+</header>
+<main>
+  <aside id="sidebar">
+    <div class="tabs">
+      <button class="tab active" data-tab="filters">Filters</button>
+      <button class="tab" data-tab="weights">Pillar weights</button>
+      <button class="tab" data-tab="vars">Variables</button>
+    </div>
+
+    <section id="tab-filters" class="panel active">
+      <div class="fsec-title">Hydrological Hierarchy</div>
+      <label>Water Management Zone (WMZ)
+        <select id="fWmz"></select>
+      </label>
+      <label>Basin
+        <select id="fBasin"></select>
+      </label>
+      <label>Catchment
+        <select id="fCatchment"></select>
+      </label>
+
+      <div class="fsec-title">Tourism &amp; Governance</div>
+      <label>Tourism potential (13 visited PAs)
+        <select id="fTourism">
+          <option value="all">(All watersheds)</option>
+          <option value="0">Direct overlap (0 km)</option>
+          <option value="25">Within 25 km</option>
+          <option value="50">Within 50 km</option>
+          <option value="100">Within 100 km</option>
+          <option value="outside">Outside 100 km</option>
+        </select>
+      </label>
+      <label>Local Government capacity (LGMSD 2025)
+        <select id="fInstCap">
+          <option value="all">(All watersheds)</option>
+          <option value="rated">Assessed candidate LGs only (n = 206)</option>
+          <option value="Highly Satisfactory">Highly Satisfactory</option>
+          <option value="Moderately Satisfactory">Moderately Satisfactory</option>
+          <option value="Below CAPS">Below CAPS</option>
+          <option value="No Data">No Data (unrated)</option>
+        </select>
+      </label>
+
+      <label class="chkline">
+        <input type="checkbox" id="fNoLake"> Exclude open-water lake polygons (LAKE = 1)
+      </label>
+
+      <div class="fsec-title">Supplemental Context Filters</div>
+      <div class="slider-grid">
+        <label>Min wetland share of watershed: <b id="vWet">0%</b>
+          <input type="range" id="fWet" min="0" max="100" step="5" value="0">
+        </label>
+        <label>Min degraded share of wetlands: <b id="vDegWet">0%</b>
+          <input type="range" id="fDegWet" min="0" max="100" step="5" value="0">
+        </label>
+        <label>Min population density (pers/ha): <b id="vPop">0.0</b>
+          <input type="range" id="fPop" min="0" max="15" step="0.5" value="0">
+        </label>
+        <label>Min farmed land share: <b id="vFarm">0%</b>
+          <input type="range" id="fFarm" min="0" max="100" step="5" value="0">
+        </label>
+        <label>Min forest share: <b id="vForest">0%</b>
+          <input type="range" id="fForest" min="0" max="100" step="5" value="0">
+        </label>
+        <label>Min bush / woodland share: <b id="vBush">0%</b>
+          <input type="range" id="fBush" min="0" max="100" step="5" value="0">
+        </label>
+        <label>Min grassland share: <b id="vGrass">0%</b>
+          <input type="range" id="fGrass" min="0" max="100" step="5" value="0">
+        </label>
+        <label>Max protected area share: <b id="vPaMax">100%</b>
+          <input type="range" id="fPaMax" min="0" max="100" step="5" value="100">
+        </label>
+      </div>
+
+      <label style="margin-top:8px">Search watershed ID / catchment / district
+        <input type="text" id="fSearch" placeholder="e.g. 1420, Mpologoma, Wakiso">
+      </label>
+      <button id="resetBtn" class="btn">Reset filters</button>
+      <p class="note">Percentile scores (<code>PERCENTRANK.INC</code>) are recalculated dynamically across the watersheds that pass active filters. Tourism proximity uses the 13 UWA-visited protected areas (Ducenne, Nov 2026).</p>
+    </section>
+
+    <section id="tab-weights" class="panel">
+      <p class="note">Set the relative importance of each pillar. Weights are automatically normalized across pillars that have at least one active variable.</p>
+      <div id="pillarList"></div>
+      <button id="resetW" class="btn">Reset to defaults</button>
+      <p class="note" style="margin-top:10px"><b>Missing values:</b> Following the IPT Excel convention, watersheds without data on an active variable (such as the 1,851 watersheds outside the 13 LGMSD candidate districts) score 0 on that variable. Set the Government Institutions weight to 0 or uncheck its variables when scoring nationally without LG bias.</p>
+    </section>
+
+    <section id="tab-vars" class="panel">
+      <p class="note">Tick variables to include, set direction (<b>Higher +</b> or <b>Lower &minus;</b> = higher priority) and weight within each pillar. Hover any label to view its technical CSV field name.</p>
+      <div id="varList"></div>
+    </section>
+  </aside>
+
+  <div id="mapwrap">
+    <div id="map"></div>
+    <div class="maptools">
+      <label>Colour by
+        <select id="colorBy">
+          <option value="tier">Priority tier</option>
+          <option value="score">Priority score</option>
+          <option value="wmz">Water Management Zone</option>
+          <option value="tourism">Tourism potential (PA13)</option>
+          <option value="instcap">Institutional capacity</option>
+        </select>
+      </label>
+      <label>Opacity
+        <select id="fillOpacity">
+          <option value="0.80">80%</option>
+          <option value="0.65" selected>65%</option>
+          <option value="0.45">45%</option>
+          <option value="0.25">25%</option>
+        </select>
+      </label>
+      <label>Filter tier
+        <select id="fTier">
+          <option value="all">(All tiers)</option>
+          <option value="0">Tier 1 (Top 5%)</option>
+          <option value="1">Tier 2 (Top 15%)</option>
+          <option value="2">Tier 3 (Top 30%)</option>
+          <option value="3">Tier 4 (Lower ranked)</option>
+          <option value="0,1">Tier 1 &amp; 2 (Top 15%)</option>
+          <option value="0,1,2">Tier 1&ndash;3 (Top 30%)</option>
+        </select>
+      </label>
+    </div>
+    <div id="legend" class="legend"></div>
+  </div>
+
+  <aside id="results">
+    <div class="rhead">
+      <h2>Ranked watersheds</h2>
+      <button id="csvBtn" class="btn small">Export CSV</button>
+    </div>
+    <div class="tablewrap">
+      <table id="rankTable">
+        <thead><tr><th>#</th><th>Watershed</th><th>WMZ</th><th>Score</th><th>Tier</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div id="more" class="note"></div>
+  </aside>
+</main>
+<footer>Data: Nationally masked WWF HydroBASINS Level 12 IPT domain (n = 2,057; Flag05 = 1), InVEST v03/v04_SLM01, WDPA 2025 / Ducenne (Nov 2026) Tourism PA13, LGMSD PA 2025 (PBIS II TWG Update, Dec 2026).</footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="data/data.js"></script>
+<script src="data/watersheds.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
