@@ -1411,8 +1411,8 @@ function buildWorkbookExport(){
   });
   sumRowHeights[curR++] = { hpt: 15.5 };
 
-  // Section 4: SLM Summary Statistics — Top 100 / 200 / 500 Ranked Hydrosheds & Total Hydrosheds (non-filtered)
-  setSumSectionBar(curR++, "SLM Summary Statistics — Top 100 / 200 / 500 Ranked Hydrosheds & Total Hydrosheds (non-filtered)");
+  // Section 4: SLM Summary Statistics — Top 100 / 200 / 500 Ranked Hydrosheds & All Evaluated Hydrosheds
+  setSumSectionBar(curR++, "SLM Summary Statistics — Top 100 / 200 / 500 Ranked Hydrosheds & All Evaluated Hydrosheds");
   var slmHdrRow1 = curR + 1; // 1-indexed Excel row for Top N numeric headers
   wsSum[XLSX.utils.encode_cell({ r: curR, c: 0 })] = makeCell("Metric", {
     sz: 12, bold: true, color: NAVY_DARK, fill: HDR_FILL, h: "left", v: "center", wrap: true,
@@ -1430,31 +1430,30 @@ function buildWorkbookExport(){
       bTop: "thin", bBottom: "medium", bBottomColor: NAVY_DARK
     });
   });
-  wsSum[XLSX.utils.encode_cell({ r: curR, c: 5 })] = makeCell("Total Hydrosheds (non-filtered)", {
+  wsSum[XLSX.utils.encode_cell({ r: curR, c: 5 })] = makeCell("All Evaluated Hydrosheds", {
     sz: 12, bold: true, color: NAVY_DARK, fill: HDR_FILL, h: "right", v: "center", wrap: true,
     bTop: "thin", bBottom: "medium", bBottomColor: NAVY_DARK, bRight: "thin", bLeft: "thin"
   });
-  sumRowHeights[curR++] = { hpt: 22 };
+  sumRowHeights[curR++] = { hpt: 30 };
 
-  // Compute non-filtered domain totals across all W (n = 2,003 non-filtered terrestrial hydrosheds)
-  var allTotCount   = W.length;
-  var shownCount    = shown.length;
-  var allTotWsArea  = 0;
-  var allTotSlmArea = 0;
-  var allChgN       = 0;
-  var allChgP       = 0;
-  var allChgSed     = 0;
-  var allGainC      = 0;
-  var allGainCo2    = 0;
-  W.forEach(function(w){
-    if(typeof w.area_ha === "number" && isFinite(w.area_ha)) allTotWsArea += w.area_ha;
+  // Compute totals across all evaluated (filtered) hydrosheds in Ranked_Watersheds (shown, e.g., n = 1,939 under default filters)
+  var shownCount     = shown.length;
+  var evalTotWsArea  = 0;
+  var evalTotSlmArea = 0;
+  var evalChgN       = 0;
+  var evalChgP       = 0;
+  var evalChgSed     = 0;
+  var evalGainC      = 0;
+  var evalGainCo2    = 0;
+  shown.forEach(function(w){
+    if(typeof w.area_ha === "number" && isFinite(w.area_ha)) evalTotWsArea += w.area_ha;
     var sA = (typeof w.SLM01_AreaHa === "number" && isFinite(w.SLM01_AreaHa)) ? w.SLM01_AreaHa : ((typeof w.slm_ha === "number" && isFinite(w.slm_ha)) ? w.slm_ha : 0);
-    allTotSlmArea += sA;
-    if(typeof w.n_total_export_Chg_Total_v03tov04_SLM01 === "number" && isFinite(w.n_total_export_Chg_Total_v03tov04_SLM01)) allChgN += w.n_total_export_Chg_Total_v03tov04_SLM01;
-    if(typeof w.p_surface_export_Chg_Total_v03tov04_SLM01 === "number" && isFinite(w.p_surface_export_Chg_Total_v03tov04_SLM01)) allChgP += w.p_surface_export_Chg_Total_v03tov04_SLM01;
-    if(typeof w.sed_export_Chg_Total_v03tov04_SLM01 === "number" && isFinite(w.sed_export_Chg_Total_v03tov04_SLM01)) allChgSed += w.sed_export_Chg_Total_v03tov04_SLM01;
-    if(typeof w.c_storage_bas_Gain_Total_v03tov04_SLM01 === "number" && isFinite(w.c_storage_bas_Gain_Total_v03tov04_SLM01)) allGainC += w.c_storage_bas_Gain_Total_v03tov04_SLM01;
-    if(typeof w.c_storage_bas_CO2e_Gain_Total_v03tov04_SLM01 === "number" && isFinite(w.c_storage_bas_CO2e_Gain_Total_v03tov04_SLM01)) allGainCo2 += w.c_storage_bas_CO2e_Gain_Total_v03tov04_SLM01;
+    evalTotSlmArea += sA;
+    if(typeof w.n_total_export_Chg_Total_v03tov04_SLM01 === "number" && isFinite(w.n_total_export_Chg_Total_v03tov04_SLM01)) evalChgN += w.n_total_export_Chg_Total_v03tov04_SLM01;
+    if(typeof w.p_surface_export_Chg_Total_v03tov04_SLM01 === "number" && isFinite(w.p_surface_export_Chg_Total_v03tov04_SLM01)) evalChgP += w.p_surface_export_Chg_Total_v03tov04_SLM01;
+    if(typeof w.sed_export_Chg_Total_v03tov04_SLM01 === "number" && isFinite(w.sed_export_Chg_Total_v03tov04_SLM01)) evalChgSed += w.sed_export_Chg_Total_v03tov04_SLM01;
+    if(typeof w.c_storage_bas_Gain_Total_v03tov04_SLM01 === "number" && isFinite(w.c_storage_bas_Gain_Total_v03tov04_SLM01)) evalGainC += w.c_storage_bas_Gain_Total_v03tov04_SLM01;
+    if(typeof w.c_storage_bas_CO2e_Gain_Total_v03tov04_SLM01 === "number" && isFinite(w.c_storage_bas_CO2e_Gain_Total_v03tov04_SLM01)) evalGainCo2 += w.c_storage_bas_CO2e_Gain_Total_v03tov04_SLM01;
   });
 
   var rankCol = dbToColLetter["Priority_Rank"] || "A";
@@ -1477,32 +1476,40 @@ function buildWorkbookExport(){
   var slmMetricRows = [
     { label: "Hydrosheds included", unit: "count", nf: "#,##0",
       fn: function(colL){ return topNFormulaOrNA(colL, 'COUNTIFS(Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'); },
-      allVal: allTotCount },
+      allFormula: 'COUNT(Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ')',
+      allVal: shownCount },
     { label: "Total watershed area", unit: "ha", nf: "#,##0",
       fn: function(colL){ return topNFormulaOrNA(colL, 'SUMIFS(Ranked_Watersheds!$' + areaCol + ':$' + areaCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'); },
-      allVal: Math.round(allTotWsArea) },
+      allFormula: 'SUM(Ranked_Watersheds!$' + areaCol + ':$' + areaCol + ')',
+      allVal: Math.round(evalTotWsArea) },
     { label: "Total SLM intervention area", unit: "ha", nf: "#,##0",
       fn: function(colL){ return topNFormulaOrNA(colL, 'SUMIFS(Ranked_Watersheds!$' + slmACol + ':$' + slmACol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'); },
-      allVal: Math.round(allTotSlmArea) },
+      allFormula: 'SUM(Ranked_Watersheds!$' + slmACol + ':$' + slmACol + ')',
+      allVal: Math.round(evalTotSlmArea) },
     { label: "SLM share of watershed area", unit: "% of area", nf: "0.0%",
       fn: function(colL){ return 'IF(OR(' + colL + rCountRow + '="N/A",' + colL + rWsArea + '="N/A",' + colL + rWsArea + '=0),"N/A",' + colL + rSlmArea + '/' + colL + rWsArea + ')'; },
       allFormula: 'IF(F' + rWsArea + '=0,"",F' + rSlmArea + '/F' + rWsArea + ')',
-      allVal: allTotWsArea > 0 ? (allTotSlmArea / allTotWsArea) : 0 },
+      allVal: evalTotWsArea > 0 ? (evalTotSlmArea / evalTotWsArea) : 0 },
     { label: "Change in total nitrogen export", unit: "kg/yr", nf: "#,##0;(#,##0);0",
       fn: function(colL){ return topNFormulaOrNA(colL, 'SUMIFS(Ranked_Watersheds!$' + chgNCol + ':$' + chgNCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'); },
-      allVal: Math.round(allChgN) },
+      allFormula: 'SUM(Ranked_Watersheds!$' + chgNCol + ':$' + chgNCol + ')',
+      allVal: Math.round(evalChgN) },
     { label: "Change in total phosphorus export", unit: "kg/yr", nf: "#,##0;(#,##0);0",
       fn: function(colL){ return topNFormulaOrNA(colL, 'SUMIFS(Ranked_Watersheds!$' + chgPCol + ':$' + chgPCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'); },
-      allVal: Math.round(allChgP) },
+      allFormula: 'SUM(Ranked_Watersheds!$' + chgPCol + ':$' + chgPCol + ')',
+      allVal: Math.round(evalChgP) },
     { label: "Change in total sediment export", unit: "t/yr", nf: "#,##0;(#,##0);0",
       fn: function(colL){ return topNFormulaOrNA(colL, 'SUMIFS(Ranked_Watersheds!$' + chgSCol + ':$' + chgSCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'); },
-      allVal: Math.round(allChgSed) },
+      allFormula: 'SUM(Ranked_Watersheds!$' + chgSCol + ':$' + chgSCol + ')',
+      allVal: Math.round(evalChgSed) },
     { label: "Total carbon stock gain", unit: "t C", nf: "#,##0;(#,##0);0",
       fn: function(colL){ return topNFormulaOrNA(colL, 'SUMIFS(Ranked_Watersheds!$' + gainCCol + ':$' + gainCCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'); },
-      allVal: Math.round(allGainC) },
+      allFormula: 'SUM(Ranked_Watersheds!$' + gainCCol + ':$' + gainCCol + ')',
+      allVal: Math.round(evalGainC) },
     { label: "Total CO₂e sequestration gain", unit: "tCO₂e", nf: "#,##0;(#,##0);0",
       fn: function(colL){ return topNFormulaOrNA(colL, 'SUMIFS(Ranked_Watersheds!$' + gainCo2Col + ':$' + gainCo2Col + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'); },
-      allVal: Math.round(allGainCo2) }
+      allFormula: 'SUM(Ranked_Watersheds!$' + gainCo2Col + ':$' + gainCo2Col + ')',
+      allVal: Math.round(evalGainCo2) }
   ];
 
   slmMetricRows.forEach(function(mRow, idx){
@@ -1533,15 +1540,14 @@ function buildWorkbookExport(){
     });
     var allOpts = {
       sz: 12, bold: (idx === 0), color: TEXT_DARK, fill: bg, h: "right", v: "center",
-      z: mRow.nf, bLeft: "thin", bRight: "thin", bBottom: isLast ? "thin" : null
+      f: mRow.allFormula, z: mRow.nf, bLeft: "thin", bRight: "thin", bBottom: isLast ? "thin" : null
     };
-    if(mRow.allFormula) allOpts.f = mRow.allFormula;
     wsSum[XLSX.utils.encode_cell({ r: curR, c: 5 })] = makeCell(mRow.allVal, allOpts);
     sumRowHeights[curR++] = { hpt: 20 };
   });
 
   wsSum[XLSX.utils.encode_cell({ r: curR, c: 0 })] = makeCell(
-    "Top 100 / 200 / 500 cumulate across Priority ranks 1–N (Ranked_Watersheds, filtered) and show N/A when filtered hydrosheds are fewer than N; Total Hydrosheds (non-filtered) reflects all " + allTotCount.toLocaleString() + " non-filtered terrestrial hydrosheds. Change = SLM scenario minus baseline (negative values are reductions). Edit Top-N headers in row " + slmHdrRow1 + " to recalculate.",
+    "Top 100 / 200 / 500 cumulate across Priority ranks 1–N (Ranked_Watersheds, filtered) and show N/A when evaluated hydrosheds are fewer than N; All Evaluated Hydrosheds covers all " + shownCount.toLocaleString() + " hydrosheds passing active filters in Ranked_Watersheds. Change = SLM scenario minus baseline (negative values are reductions). Edit Top-N headers in row " + slmHdrRow1 + " to recalculate.",
     { sz: 9, italic: true, color: TEXT_NOTE, h: "left", v: "center" }
   );
   sumRowHeights[curR++] = { hpt: 15.5 };
@@ -1554,7 +1560,7 @@ function buildWorkbookExport(){
     { wch: 41.7 },
     { wch: 18.5 },
     { wch: 18.5 },
-    { wch: 19.5 }
+    { wch: 24.0 }
   ];
 
   var wb = XLSX.utils.book_new();
