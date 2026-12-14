@@ -15,10 +15,10 @@
     <p>Multi-criteria scoring of 2,003 terrestrial Level 12 sub-watersheds</p>
   </div>
   <div class="hdr-center">
-    <div class="slm-bubble">
-      <div class="slm-bubble-title">Projected Impacts of SLM on top 100 hydrosheds (current ranking &amp; filters)</div>
+    <div id="slmBubble" class="slm-bubble" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="slmModal" title="Click to view how SLM* targeting and projected impacts are modeled">
+      <div class="slm-bubble-title">Projected Impacts of <span class="slm-hl">SLM*</span> on top 100 hydrosheds (current ranking &amp; filters)</div>
       <div class="slm-bubble-cards">
-        <div><span id="kpiSlmArea">0</span><small>SLM area (ha)</small></div>
+        <div><span id="kpiSlmArea">0</span><small>SLM* area (ha)</small></div>
         <div><span id="kpiChgN">0</span><small>&Delta; N export (kg/yr)</small></div>
         <div><span id="kpiChgP">0</span><small>&Delta; P export (kg/yr)</small></div>
         <div><span id="kpiChgSed">0</span><small>&Delta; Sediment (t/yr)</small></div>
@@ -198,5 +198,14 @@
 <script src="data/watersheds.js"></script>
 <script src="data/overlays.js"></script>
 <script src="app.js"></script>
+<div id="slmModal" class="slm-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="slmModalTitle">
+  <div class="slm-modal-card">
+    <div class="slm-modal-hdr">
+      <h2 id="slmModalTitle">How <span class="slm-modal-hl">SLM*</span> Targeting &amp; Impacts Are Modeled</h2>
+      <button type="button" id="slmModalClose" class="slm-modal-close" aria-label="Close pop-up">&times;</button>
+    </div>
+    <p id="slmModalBody" class="slm-modal-body"></p>
+  </div>
+</div>
 </body>
 </html>
