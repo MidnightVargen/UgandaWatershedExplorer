@@ -90,9 +90,23 @@
         </label>
       </div>
 
-      <div class="fsec-title fsec-gov">Governance</div>
-      <button type="button" id="btnEvalDistrict" class="filter-toggle-btn gov-filter-btn" aria-pressed="false" title="Filter to hydrosheds whose centroids fall within an assessed candidate district (InstCap_v01 != No Data)">
+      <div class="fsec-title fsec-gov">Institutional Capacity</div>
+      <button type="button" id="btnEvalDistrict" class="filter-toggle-btn gov-filter-btn" aria-pressed="false" title="Filter to hydrosheds whose centroids fall within an evaluated candidate district (InstCap_v01 != No Data)">
         Hydrosheds (centroids) in an evaluated district
+      </button>
+      <div class="gov-cats-grid">
+        <button type="button" id="btnGovHighly" class="filter-toggle-btn gov-cat-btn" aria-pressed="false" title="Filter to hydrosheds in districts rated Highly Satisfactory">
+          <span class="gov-dot" style="background:#1b5e20"></span>Highly Satisfactory
+        </button>
+        <button type="button" id="btnGovMod" class="filter-toggle-btn gov-cat-btn" aria-pressed="false" title="Filter to hydrosheds in districts rated Moderately Satisfactory">
+          <span class="gov-dot" style="background:#f57c00"></span>Moderately Satisfactory
+        </button>
+        <button type="button" id="btnGovBelow" class="filter-toggle-btn gov-cat-btn" aria-pressed="false" title="Filter to hydrosheds in districts rated Below CAPS">
+          <span class="gov-dot" style="background:#c62828"></span>Below CAPS
+        </button>
+      </div>
+      <button type="button" id="btnClearGov" class="filter-toggle-btn gov-clear-btn" aria-pressed="false" title="Clear all institutional capacity filters">
+        Clear all institutional capacity filters
       </button>
       <div class="overlay-list">
         <label class="ov-item">

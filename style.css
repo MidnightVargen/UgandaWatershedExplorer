@@ -121,3 +121,11 @@ footer{font-size:11px;color:#52606d;padding:5px 14px;background:#e8f0e5}
 .gov-filter-btn{border-color:#6A1B9A;background:#faf5fc;color:#4A148C;margin-bottom:8px}
 .gov-filter-btn:hover{background:#f3e5f5}
 .gov-filter-btn.active{background:#6A1B9A;color:#fff;border-color:#4A148C}
+
+.gov-cats-grid{display:flex;flex-direction:column;gap:5px;margin-bottom:6px}
+.gov-cat-btn{display:flex;align-items:center;justify-content:flex-start;gap:7px;padding:6px 9px;margin-bottom:0;border-color:#CE93D8;background:#faf5fc;color:#4A148C;text-align:left;font-size:11.5px}
+.gov-cat-btn:hover{border-color:#6A1B9A;background:#f3e5f5}
+.gov-cat-btn.active{background:#6A1B9A;color:#fff;border-color:#4A148C}
+.gov-dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex-shrink:0;border:1px solid rgba(0,0,0,.25)}
+.gov-clear-btn{border-color:#6A1B9A;background:#fff;color:#6A1B9A;margin-bottom:8px;font-size:11.5px;padding:5px 8px}
+.gov-clear-btn:hover{background:#f3e5f5}

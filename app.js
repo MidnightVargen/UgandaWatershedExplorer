@@ -40,6 +40,11 @@ var DEF = JSON.parse(JSON.stringify(M));
 var state = JSON.parse(JSON.stringify(M));
 var tourFilterBands = { 0: false, 25: false, 50: false, 100: false };
 var onlyEvalDistrict = false;
+var govCats = {
+  "Highly Satisfactory": false,
+  "Moderately Satisfactory": false,
+  "Below CAPS": false
+};
 
 // Lookup watershed record by Lev12_ID
 var wById = {};
@@ -243,7 +248,7 @@ function renderTourismButtons(){
     $("filterTourBtnGrid").innerHTML = tBtns;
   }
   syncNoTourismBtn();
-  syncEvalDistrictBtn();
+  syncGovernanceBtns();
   document.querySelectorAll(".tbuf-btn").forEach(function(btn){
     btn.onclick = function(){
       var b = +btn.dataset.band;
@@ -360,15 +365,59 @@ $("btnNoTourism").onclick = function(){
   window._fit = true;
   update();
 };
-function syncEvalDistrictBtn(){
-  var btn = $("btnEvalDistrict");
-  if(!btn) return;
-  btn.classList.toggle("active", onlyEvalDistrict);
-  btn.setAttribute("aria-pressed", onlyEvalDistrict ? "true" : "false");
+var GOV_CAT_BTNS = [
+  { id: "btnGovHighly", cat: "Highly Satisfactory" },
+  { id: "btnGovMod",    cat: "Moderately Satisfactory" },
+  { id: "btnGovBelow",  cat: "Below CAPS" }
+];
+function hasAnyGovFilter(){
+  if(onlyEvalDistrict) return true;
+  return Object.keys(govCats).some(function(k){ return !!govCats[k]; });
+}
+function syncGovernanceBtns(){
+  var evalBtn = $("btnEvalDistrict");
+  if(evalBtn){
+    evalBtn.classList.toggle("active", onlyEvalDistrict);
+    evalBtn.setAttribute("aria-pressed", onlyEvalDistrict ? "true" : "false");
+  }
+  GOV_CAT_BTNS.forEach(function(item){
+    var b = $(item.id);
+    if(!b) return;
+    var on = !!govCats[item.cat];
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  var clrBtn = $("btnClearGov");
+  if(clrBtn){
+    var anyOn = hasAnyGovFilter();
+    clrBtn.classList.toggle("active", !anyOn);
+    clrBtn.setAttribute("aria-pressed", (!anyOn) ? "true" : "false");
+  }
 }
 $("btnEvalDistrict").onclick = function(){
   onlyEvalDistrict = !onlyEvalDistrict;
-  syncEvalDistrictBtn();
+  syncGovernanceBtns();
+  window._fit = true;
+  update();
+};
+GOV_CAT_BTNS.forEach(function(item){
+  var b = $(item.id);
+  if(!b) return;
+  b.onclick = function(){
+    govCats[item.cat] = !govCats[item.cat];
+    syncGovernanceBtns();
+    window._fit = true;
+    update();
+  };
+});
+$("btnClearGov").onclick = function(){
+  onlyEvalDistrict = false;
+  govCats = {
+    "Highly Satisfactory": false,
+    "Moderately Satisfactory": false,
+    "Below CAPS": false
+  };
+  syncGovernanceBtns();
   window._fit = true;
   update();
 };
@@ -388,7 +437,12 @@ $("resetBtn").onclick = function(){
   tourFilterBands = { 0: false, 25: false, 50: false, 100: false };
   renderTourismButtons();
   onlyEvalDistrict = false;
-  syncEvalDistrictBtn();
+  govCats = {
+    "Highly Satisfactory": false,
+    "Moderately Satisfactory": false,
+    "Below CAPS": false
+  };
+  syncGovernanceBtns();
   $("fTier").value = "all";
   $("fSearch").value = "";
   ["ovDistricts", "ovPa13", "ovWmz"].forEach(function(id){ if($(id)) $(id).checked = false; });
@@ -432,6 +486,10 @@ function filtered(){
     }
     if(onlyEvalDistrict){
       if(!w.InstCap_v01 || w.InstCap_v01 === "No Data") return false;
+    }
+    var selGovCats = Object.keys(govCats).filter(function(k){ return !!govCats[k]; });
+    if(selGovCats.length > 0){
+      if(selGovCats.indexOf(w.InstCap_v01) < 0) return false;
     }
     if(q){
       var hay = (w.id + " " + w.hybas + " " + (w.catchment || "") + " " + (w.basin || "") + " " + (w.wmz || "") + " " + (w.dname2024 || "")).toLowerCase();
@@ -862,7 +920,7 @@ function update(){
   if($("fBasin").value !== "all")        activeFilterCnt++;
   if($("fCatchment").value !== "all")    activeFilterCnt++;
   if(!isNoTourismActive())               activeFilterCnt++;
-  if(onlyEvalDistrict)                   activeFilterCnt++;
+  if(hasAnyGovFilter())                  activeFilterCnt++;
   if($("fSearch").value.trim() !== "")   activeFilterCnt++;
   if($("fTier").value !== "all")         activeFilterCnt++;
 
@@ -1270,7 +1328,13 @@ function buildWorkbookExport(){
     ["WMZ",                           $("fWmz").value],
     ["Basin",                         $("fBasin").value],
     ["Catchment",                     $("fCatchment").value],
-    ["Evaluated district filter",     onlyEvalDistrict ? "Hydrosheds (centroids) in an evaluated district" : "All hydrosheds"],
+    ["Institutional capacity filter",               (function(){
+      var parts = [];
+      if(onlyEvalDistrict) parts.push("Evaluated district centroids only");
+      var sc = Object.keys(govCats).filter(function(k){ return !!govCats[k]; });
+      if(sc.length) parts.push("Categories: " + sc.join(", "));
+      return parts.length ? parts.join(" | ") : "None (all hydrosheds)";
+    })()],
     ["Priority tier filter",          $("fTier").value],
     ["Search query",                  $("fSearch").value.trim() || "(none)"],
     ["Exported watersheds",           shown.length + " of " + W.length + " terrestrial domain"]
