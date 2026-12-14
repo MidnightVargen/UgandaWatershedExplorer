@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-var M = window.MODEL, W = window.WATERSHEDS, GEO = window.WATERSHED_GEO;
+var M = window.MODEL, W = window.WATERSHEDS, GEO = window.WATERSHED_GEO, SLM_META = window.SLM_EXPORT_VARS || [];
 
 var PCOL = {
   "Ecosystem Services":      "#1565C0",
@@ -37,6 +37,7 @@ var INST_COL = {
 var $ = function(id){ return document.getElementById(id); };
 var DEF = JSON.parse(JSON.stringify(M));
 var state = JSON.parse(JSON.stringify(M));
+var onlyWithin100km = false;
 
 // Lookup watershed record by Lev12_ID
 var wById = {};
@@ -235,7 +236,7 @@ function buildWeights(){
           (v.include ? '&#10003; ' : '') + lbl + '</button>';
       }).join("");
       extra = '<div class="tour-toggles">' +
-        '<span class="tour-toggles-lbl">Include PA13 distance buffers:</span>' +
+        '<span class="tour-toggles-lbl">Include PA13 distance variables:</span>' +
         '<div class="tour-btn-grid">' + tBtns + '</div>' +
       '</div>';
     }
@@ -330,15 +331,34 @@ document.querySelectorAll(".tab").forEach(function(t){
   };
 });
 
+function syncPa13Btn(){
+  var btn = $("btnPa13_100");
+  if(!btn) return;
+  btn.classList.toggle("active", onlyWithin100km);
+  btn.setAttribute("aria-pressed", onlyWithin100km ? "true" : "false");
+}
+
 // Filter bindings
+$("fMinWsArea").oninput = function(){ update(); };
+$("fMinSlmArea").oninput = function(){ update(); };
 $("fWmz").onchange = function(){ syncHierarchy(); window._fit = true; update(); };
 $("fBasin").onchange = function(){ syncHierarchy(); window._fit = true; update(); };
 $("fCatchment").onchange = function(){ window._fit = true; update(); };
+$("btnPa13_100").onclick = function(){
+  onlyWithin100km = !onlyWithin100km;
+  syncPa13Btn();
+  window._fit = true;
+  update();
+};
 ["fTourism", "fInstCap"].forEach(function(id){ $(id).onchange = function(){ window._fit = true; update(); }; });
 ["colorBy", "fillOpacity", "fTier"].forEach(function(id){ $(id).onchange = update; });
 $("fSearch").oninput = function(){ window._fit = true; update(); };
 
 $("resetBtn").onclick = function(){
+  $("fMinWsArea").value = "";
+  $("fMinSlmArea").value = "";
+  onlyWithin100km = false;
+  syncPa13Btn();
   $("fWmz").value = "all";
   syncHierarchy();
   $("fBasin").value = "all";
@@ -362,6 +382,11 @@ $("resetW").onclick = function(){
 
 // ---------- filtering ----------
 function filtered(){
+  var minWs  = parseFloat($("fMinWsArea").value);
+  var minSlm = parseFloat($("fMinSlmArea").value);
+  var hasMinWs  = !isNaN(minWs) && minWs > 0;
+  var hasMinSlm = !isNaN(minSlm) && minSlm > 0;
+
   var wmz   = $("fWmz").value;
   var basin = $("fBasin").value;
   var cat   = $("fCatchment").value;
@@ -370,9 +395,12 @@ function filtered(){
   var q     = $("fSearch").value.trim().toLowerCase();
 
   return W.filter(function(w){
+    if(hasMinWs && (w.area_ha == null || w.area_ha < minWs)) return false;
+    if(hasMinSlm && (w.slm_ha == null || w.slm_ha < minSlm)) return false;
     if(wmz !== "all" && w.wmz !== wmz) return false;
     if(basin !== "all" && w.basin !== basin) return false;
     if(cat !== "all" && w.catchment !== cat) return false;
+    if(onlyWithin100km && w.PA13_100km !== 1) return false;
     if(tour !== "all"){
       if(tour === "0" && w.PA13_000km !== 1) return false;
       if(tour === "25" && w.PA13_025km !== 1) return false;
@@ -651,7 +679,7 @@ function update(){
   $("kpiT1").textContent = t1Cnt.toLocaleString();
   $("kpiCrit").textContent = res.act.length;
 
-  // Ranked table (top 200 displayed in DOM; Export CSV has all shown rows)
+  // Ranked table (top 200 displayed in DOM; Export Excel has all shown rows)
   var rows = shown.slice(0, 200).map(function(w){
     var t = TIERS[w._tier];
     var wmzShort = (w.wmz || "").replace(" WMZ", "");
@@ -666,7 +694,7 @@ function update(){
   }).join("");
   document.querySelector("#rankTable tbody").innerHTML = rows;
   $("more").textContent = shown.length > 200
-    ? "Showing top 200 of " + shown.length.toLocaleString() + " watersheds. Use Export CSV for the full ranked list."
+    ? "Showing top 200 of " + shown.length.toLocaleString() + " watersheds. Use Export Excel for the full ranked list."
     : (shown.length ? shown.length.toLocaleString() + " watersheds ranked." : "No watersheds match the current filters.");
 
   document.querySelectorAll("#rankTable tbody tr").forEach(function(tr){
@@ -679,36 +707,199 @@ function update(){
   }
 }
 
-// ---------- CSV export ----------
-$("csvBtn").onclick = function(){
+// ---------- Styled Excel (.xlsx) export with hidden DB variable names row ----------
+function buildWorkbookExport(){
   var actVars = state.vars.filter(function(v){ return v.include; });
-  var head = [
-    "Rank", "Tier", "Lev12_ID", "HYBAS_ID", "Catchment", "Basin", "Water_Mana",
-    "Watershed_AreaHa", "Pop_Total", "SLM01_AreaHa", "Tourism_PA13_Band",
-    "dname2024", "InstCap_v01", "Composite_Score"
-  ].concat(state.pillars.map(function(p){ return "Pillar_" + p.name.replace(/\s+/g, "_"); }))
-   .concat(actVars.map(function(v){ return v.key; }));
+  var sw = {};
+  state.pillars.forEach(function(p){ sw[p.name] = 0; });
+  actVars.forEach(function(v){ sw[v.pillar] += v.weight; });
+  var tot = 0;
+  state.pillars.forEach(function(p){ if(sw[p.name] > 0) tot += p.weight; });
+  var eff = {};
+  state.pillars.forEach(function(p){
+    eff[p.name] = (tot > 0 && sw[p.name] > 0) ? (p.weight / tot) : 0;
+  });
 
-  var lines = [head].concat(shown.map(function(w){
-    return [
-      w._rank, TIERS[w._tier][0], w.id, w.hybas, w.catchment, w.basin, w.wmz,
-      w.area_ha, w.pop_tot, w.slm_ha, (TOUR_COL[w.pa_band] || TOUR_COL[999])[0],
-      w.dname2024 || "", w.InstCap_v01, w._score.toFixed(4)
-    ].concat(state.pillars.map(function(p){ return (w._p[p.name] || 0).toFixed(4); }))
-     .concat(actVars.map(function(v){ return w[v.key] != null ? w[v.key] : ""; }));
-  }));
+  // Columns specification: { label: friendly header, db: database column name, numFmt: excel number format }
+  var colSpecs = [
+    { label: "Priority rank",              db: "Priority_Rank",      numFmt: "0" },
+    { label: "Priority tier",              db: "Priority_Tier",      numFmt: "@" },
+    { label: "Watershed ID (Level 12)",    db: "Lev12_ID",           numFmt: "0" },
+    { label: "HydroBASINS ID",             db: "HYBAS_ID",           numFmt: "0" },
+    { label: "Catchment name",             db: "Catchment",          numFmt: "@" },
+    { label: "River or lake basin name",   db: "Basin",              numFmt: "@" },
+    { label: "Water Management Zone",      db: "Water_Mana",         numFmt: "@" },
+    { label: "Watershed raster area (ha)", db: "Watershed_AreaHa",   numFmt: "#,##0.0" },
+    { label: "Total population, 2024",     db: "Pop_Total",          numFmt: "#,##0" },
+    { label: "Tourism proximity tier",     db: "Tourism_PA13_Band",  numFmt: "@" },
+    { label: "District/City name (2024)",  db: "dname2024",          numFmt: "@" },
+    { label: "Institutional capacity tier",db: "InstCap_v01",        numFmt: "@" },
+    { label: "Final priority score",       db: "Final_Priority_Score", numFmt: "0.0000" }
+  ];
 
-  var csv = lines.map(function(r){
-    return r.map(function(v){
-      v = (v == null ? "" : String(v));
-      return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
-    }).join(",");
-  }).join("\n");
+  // Pillar sub-scores
+  state.pillars.forEach(function(p){
+    var pSlug = p.name.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
+    colSpecs.push({
+      label: p.name + " — pillar score",
+      db: "PillarScore_" + pSlug,
+      numFmt: "0.0000"
+    });
+  });
 
-  var a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-  a.download = "uganda_watershed_ranking.csv";
-  a.click();
+  // Selected variables: original value + percentile score
+  actVars.forEach(function(v){
+    var nf = v.fmt === "int" ? "#,##0" : (v.fmt === "dec1" ? "0.0" : (v.fmt === "dec2" ? "0.00" : (v.fmt === "dec3" ? "0.000" : (v.fmt === "pct1" ? "0.0000" : "0.0000"))));
+    colSpecs.push({
+      label: v.name + " (original value)",
+      db: v.key,
+      numFmt: v.fmt === "tier" ? "@" : nf
+    });
+    colSpecs.push({
+      label: v.name + " (percentile score)",
+      db: v.key + "__pctile",
+      numFmt: "0.000"
+    });
+  });
+
+  // SLM variables (all SLM01 footprint + v04_SLM01 scenario & change variables)
+  SLM_META.forEach(function(sm){
+    var nf = sm.key === "SLM01_Pixels" ? "#,##0" : (sm.key.indexOf("PctChg") >= 0 ? "0.00" : "0.00");
+    colSpecs.push({
+      label: "SLM: " + sm.label,
+      db: sm.key,
+      numFmt: nf
+    });
+  });
+
+  var labelRow = colSpecs.map(function(c){ return c.label; });
+  var dbRow    = colSpecs.map(function(c){ return c.db; });
+
+  var dataRows = shown.map(function(w){
+    var row = [
+      w._rank,
+      TIERS[w._tier][0],
+      w.id,
+      w.hybas,
+      w.catchment || "",
+      w.basin || "",
+      w.wmz || "",
+      w.area_ha != null ? w.area_ha : "",
+      w.pop_tot != null ? w.pop_tot : "",
+      (TOUR_COL[w.pa_band] || TOUR_COL[999])[0],
+      w.dname2024 || "",
+      w.InstCap_v01 || "No Data",
+      Number(w._score.toFixed(4))
+    ];
+    state.pillars.forEach(function(p){
+      row.push(Number(((w._p && w._p[p.name]) || 0).toFixed(4)));
+    });
+    actVars.forEach(function(v){
+      var orig = (v.key === "InstCap_v01_ord") ? (w.InstCap_v01 || "No Data") : (w[v.key] != null ? w[v.key] : "");
+      var pct  = (w._v && w._v[v.key] != null) ? Number(w._v[v.key].toFixed(3)) : 0;
+      row.push(orig);
+      row.push(pct);
+    });
+    SLM_META.forEach(function(sm){
+      row.push(w[sm.key] != null ? w[sm.key] : "");
+    });
+    return row;
+  });
+
+  var aoa = [labelRow, dbRow].concat(dataRows);
+  var ws = XLSX.utils.aoa_to_sheet(aoa);
+
+  // Hide Row 2 (0-indexed row 1: database variable names with underscores)
+  ws["!rows"] = [
+    { hpt: 28 },
+    { hpt: 16, hidden: true }
+  ];
+  for(var rIdx = 2; rIdx < aoa.length; rIdx++){
+    ws["!rows"].push({ hpt: 19 });
+  }
+
+  // Freeze header rows (above row 3) and enable AutoFilter across label row + data
+  ws["!freeze"] = { xSplit: 0, ySplit: 2, topLeftCell: "A3", activeCell: "A3", state: "frozen" };
+  var lastColRef = XLSX.utils.encode_col(colSpecs.length - 1);
+  var lastRowRef = Math.max(2, aoa.length);
+  ws["!autofilter"] = { ref: "A1:" + lastColRef + lastRowRef };
+
+  // Set readable column widths & number formats
+  ws["!cols"] = colSpecs.map(function(c){
+    var w = Math.max(13, Math.min(34, c.label.length + 3));
+    return { wch: w };
+  });
+
+  var range = XLSX.utils.decode_range(ws["!ref"]);
+  for(var R = 2; R <= range.e.r; R++){
+    for(var C = 0; C <= range.e.c; C++){
+      var addr = XLSX.utils.encode_cell({ r: R, c: C });
+      var cell = ws[addr];
+      if(!cell) continue;
+      var spec = colSpecs[C];
+      if(typeof cell.v === "number" && spec && spec.numFmt && spec.numFmt !== "@"){
+        cell.z = spec.numFmt;
+      }
+    }
+  }
+
+  // Build second sheet: Scoring & Filter Summary
+  var activeFilterDesc = [
+    "Min watershed area (ha): " + ($("fMinWsArea").value || "None"),
+    "Min SLM intervention area (ha): " + ($("fMinSlmArea").value || "None"),
+    "Within 100 km of PA13 button: " + (onlyWithin100km ? "Active (PA13_100km = 1)" : "Off"),
+    "WMZ: " + $("fWmz").value,
+    "Basin: " + $("fBasin").value,
+    "Catchment: " + $("fCatchment").value,
+    "Tourism tier filter: " + $("fTourism").value,
+    "Institutional capacity filter: " + $("fInstCap").value,
+    "Priority tier filter: " + $("fTier").value,
+    "Search query: " + ($("fSearch").value.trim() || "(none)"),
+    "Exported watersheds: " + shown.length + " of " + W.length + " terrestrial domain"
+  ];
+
+  var sumAoa = [
+    ["Uganda Watershed Prioritization — Export Summary"],
+    ["Generated", new Date().toISOString()],
+    [],
+    ["Active Filters & Domain"],
+    ["Setting", "Value"]
+  ];
+  activeFilterDesc.forEach(function(line){
+    var parts = line.split(": ");
+    sumAoa.push([parts[0], parts.slice(1).join(": ")]);
+  });
+
+  sumAoa.push([]);
+  sumAoa.push(["Pillar Weights & Effective Shares"]);
+  sumAoa.push(["Pillar", "Configured Weight", "Effective Normalized Weight"]);
+  state.pillars.forEach(function(p){
+    sumAoa.push([p.name, p.weight, Number((eff[p.name] || 0).toFixed(4))]);
+  });
+
+  sumAoa.push([]);
+  sumAoa.push(["Selected Scoring Variables"]);
+  sumAoa.push(["Pillar", "Display Label", "Database Variable Name", "Direction", "Weight in Pillar"]);
+  actVars.forEach(function(v){
+    sumAoa.push([v.pillar, v.name, v.key, v.dir === "lower" ? "Lower (-)" : "Higher (+)", v.weight]);
+  });
+
+  var wsSum = XLSX.utils.aoa_to_sheet(sumAoa);
+  wsSum["!cols"] = [{ wch: 30 }, { wch: 42 }, { wch: 44 }, { wch: 16 }, { wch: 16 }];
+
+  var wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Ranked_Watersheds");
+  XLSX.utils.book_append_sheet(wb, wsSum, "Model_Summary");
+  return wb;
+}
+
+$("xlsxBtn").onclick = function(){
+  if(typeof XLSX === "undefined"){
+    alert("Excel export library could not load. Please check your internet connection and reload.");
+    return;
+  }
+  var wb = buildWorkbookExport();
+  XLSX.writeFile(wb, "uganda_watershed_prioritization.xlsx");
 };
 
 // Boot

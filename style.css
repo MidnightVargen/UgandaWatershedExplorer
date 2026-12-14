@@ -16,8 +16,13 @@ main{flex:1;display:flex;min-height:0}
 .panel.active{display:block}
 .fsec-title{font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:.4px;color:#1b4332;border-bottom:1px solid #d5e0d2;padding-bottom:3px;margin:12px 0 8px}
 .fsec-title:first-child{margin-top:0}
+.area-filter-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.area-filter-grid label{margin-bottom:8px;font-size:11.5px}
 label{display:block;font-size:12px;font-weight:bold;margin-bottom:10px;color:#263f2c}
-select,input[type=text]{width:100%;margin-top:3px;padding:5px 6px;border:1px solid #b9c9b5;border-radius:4px;font-size:12.5px;background:#fff}
+select,input[type=text],input[type=number]{width:100%;margin-top:3px;padding:5px 6px;border:1px solid #b9c9b5;border-radius:4px;font-size:12.5px;background:#fff}
+.filter-toggle-btn{width:100%;padding:7px 10px;margin-bottom:10px;border-radius:4px;font-size:12px;font-weight:bold;cursor:pointer;border:1px solid #00838F;background:#f0f8f9;color:#005f68;text-align:center;transition:all .12s ease}
+.filter-toggle-btn:hover{background:#e0f2f4}
+.filter-toggle-btn.active{background:#00838F;color:#fff;border-color:#006064}
 input[type=range]{width:100%;margin-top:4px;accent-color:#2d6a4f}
 .btn{background:#2d6a4f;color:#fff;border:0;border-radius:4px;padding:7px 12px;cursor:pointer;font-size:12px;font-weight:bold}
 .btn:hover{background:#1b4332}
