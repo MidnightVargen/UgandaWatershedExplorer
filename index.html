@@ -10,13 +10,13 @@
 </head>
 <body>
 <header>
-  <div>
+  <div class="hdr-brand">
     <h1>Uganda Watershed Prioritization</h1>
     <p>Multi-criteria scoring of 2,003 terrestrial Level 12 sub-watersheds</p>
   </div>
-  <div class="kpis">
+  <div class="hdr-center">
     <div class="slm-bubble">
-      <div class="slm-bubble-title">Top 100 hydrosheds (current ranking &amp; filters only)</div>
+      <div class="slm-bubble-title">Projected Impacts of SLM on top 100 hydrosheds (current ranking &amp; filters)</div>
       <div class="slm-bubble-cards">
         <div><span id="kpiSlmArea">0</span><small>SLM area (ha)</small></div>
         <div><span id="kpiChgN">0</span><small>&Delta; N export (kg/yr)</small></div>
@@ -24,9 +24,11 @@
         <div><span id="kpiChgSed">0</span><small>&Delta; Sediment (t/yr)</small></div>
       </div>
     </div>
-    <div><span id="kpiN">0</span><small>shown (with filters applier) (<span id="kpiArea">0.0</span>M ha)</small></div>
-    <div><span id="kpiT1">0</span><small>Tier 1 (top 10%)</small></div>
-    <div><span id="kpiCrit">0</span><small>active criteria</small></div>
+  </div>
+  <div class="kpis hdr-right">
+    <div><span id="kpiN">0</span><small># hydrosheds evaluated with current filters (<span id="kpiArea">0.0</span> M ha)</small></div>
+    <div><span id="kpiFilters">0</span><small>active filters</small></div>
+    <div><span id="kpiCrit">0</span><small>scoring variables</small></div>
   </div>
 </header>
 <main>
@@ -38,6 +40,7 @@
     </div>
 
     <section id="tab-filters" class="panel active">
+      <button id="resetBtn" class="btn reset-top-btn">Reset filters</button>
       <div class="fsec-title">Area Thresholds</div>
       <div class="area-filter-grid">
         <label>Min watershed area (ha)
@@ -118,7 +121,6 @@
       <label>Search watershed ID / catchment / district
         <input type="text" id="fSearch" placeholder="e.g. 1420, Mpologoma, Wakiso">
       </label>
-      <button id="resetBtn" class="btn">Reset filters</button>
       <p class="note">Percentile scores (<code>PERCENTRANK.INC</code>) are recalculated dynamically across watersheds passing active filters. Default minimum watershed area is <b>500 ha</b>. Open-water lake polygons (<code>LAKE = 1</code>) are excluded from the 2,003-watershed IPT domain.</p>
     </section>
 
@@ -187,7 +189,7 @@
 </main>
 <footer>Data: Nationally masked terrestrial WWF HydroBASINS Level 12 IPT domain (n = 2,003; Flag05 = 1), InVEST v03/v04_SLM01 (SDR, NDR, AWY, SWY, Carbon), WDPA 2025 / Ducenne (Nov 2026) Tourism PA13, LGMSD PA 2025 (PBIS II TWG Update, Dec 2026).</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="data/data.js"></script>
 <script src="data/watersheds.js"></script>
 <script src="data/overlays.js"></script>

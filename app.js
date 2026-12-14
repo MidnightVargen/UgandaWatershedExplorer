@@ -836,12 +836,24 @@ function update(){
 
   legendHtml(mode, maxS);
 
-  // KPIs: overall shown counts + Top 100 ranked/filtered SLM impacts
-  var totAreaHa = 0, t1Cnt = 0;
+  // KPIs: overall evaluated counts, active filters/criteria + Top 100 ranked/filtered SLM impacts
+  var totAreaHa = 0;
   vis.forEach(function(w){
     if(typeof w.area_ha === "number" && isFinite(w.area_ha)) totAreaHa += w.area_ha;
-    if(w._tier === 0) t1Cnt++;
   });
+  var activeFilterCnt = 0;
+  var minWsVal  = parseFloat($("fMinWsArea").value);
+  var minSlmVal = parseFloat($("fMinSlmArea").value);
+  if(!isNaN(minWsVal)  && minWsVal > 0)  activeFilterCnt++;
+  if(!isNaN(minSlmVal) && minSlmVal > 0) activeFilterCnt++;
+  if($("fWmz").value !== "all")          activeFilterCnt++;
+  if($("fBasin").value !== "all")        activeFilterCnt++;
+  if($("fCatchment").value !== "all")    activeFilterCnt++;
+  if(!isNoTourismActive())               activeFilterCnt++;
+  if($("fInstCap").value !== "all")      activeFilterCnt++;
+  if($("fSearch").value.trim() !== "")   activeFilterCnt++;
+  if($("fTier").value !== "all")         activeFilterCnt++;
+
   var top100Slm = shown.slice(0, 100);
   var totSlmHa = 0, chgN = 0, chgP = 0, chgSed = 0;
   top100Slm.forEach(function(w){
@@ -873,8 +885,8 @@ function update(){
   $("kpiChgSed").textContent  = fmtImpact(chgSed);
   $("kpiN").textContent       = vis.length.toLocaleString();
   $("kpiArea").textContent    = (totAreaHa / 1e6).toFixed(2);
-  $("kpiT1").textContent      = t1Cnt.toLocaleString();
-  $("kpiCrit").textContent    = res.act.length;
+  $("kpiFilters").textContent = activeFilterCnt.toLocaleString();
+  $("kpiCrit").textContent    = res.act.length.toLocaleString();
 
   // Ranked table (top 200 displayed in DOM; Export Excel has all shown rows)
   var rows = shown.slice(0, 200).map(function(w){
@@ -995,7 +1007,7 @@ function computeSlmAggregates(subset){
   };
 }
 
-// ---------- Styled Excel (.xlsx) export with hidden DB variable names row ----------
+// ---------- Styled Excel (.xlsx) export replicating formatted template ----------
 function buildWorkbookExport(){
   var actVars = state.vars.filter(function(v){ return v.include; });
   var sw = {};
@@ -1008,63 +1020,143 @@ function buildWorkbookExport(){
     eff[p.name] = (tot > 0 && sw[p.name] > 0) ? (p.weight / tot) : 0;
   });
 
-  // Columns specification: { label: friendly header, db: database column name, numFmt: excel number format }
+  // Shared palette & cell style definitions matching uganda_watershed_prioritization - formatted.xlsx
+  var NAVY_DARK = "001F43";
+  var HDR_FILL  = "F2F6FF";
+  var SEC_FILL  = "B9D5F3";
+  var ZEBRA_BG  = "F8F8F8";
+  var WHITE_BG  = "FFFFFF";
+  var TEXT_DARK = "262626";
+  var TEXT_MUTED= "7F7F7F";
+  var TEXT_NOTE = "595959";
+  var BDR_LIGHT = "D9D9D9";
+
+  function makeCell(v, opts){
+    opts = opts || {};
+    var cell = {
+      v: (v === undefined || v === null) ? "" : v,
+      t: typeof v === "number" ? "n" : "s"
+    };
+    if(opts.f){
+      cell.f = opts.f;
+      cell.t = "n";
+    }
+    if(opts.z) cell.z = opts.z;
+    var s = {
+      font: {
+        name: "Calibri",
+        sz: opts.sz || 12,
+        bold: !!opts.bold,
+        italic: !!opts.italic,
+        color: { rgb: opts.color || TEXT_DARK }
+      },
+      alignment: {
+        horizontal: opts.h || "left",
+        vertical: opts.v || "center",
+        wrapText: !!opts.wrap
+      }
+    };
+    if(opts.fill){
+      s.fill = { patternType: "solid", fgColor: { rgb: opts.fill } };
+    }
+    var bdr = {};
+    if(opts.bTop)    bdr.top    = { style: opts.bTop,    color: { rgb: opts.bTopColor    || BDR_LIGHT } };
+    if(opts.bBottom) bdr.bottom = { style: opts.bBottom, color: { rgb: opts.bBottomColor || BDR_LIGHT } };
+    if(opts.bLeft)   bdr.left   = { style: opts.bLeft,   color: { rgb: opts.bLeftColor   || BDR_LIGHT } };
+    if(opts.bRight)  bdr.right  = { style: opts.bRight,  color: { rgb: opts.bRightColor  || BDR_LIGHT } };
+    if(Object.keys(bdr).length) s.border = bdr;
+    cell.s = s;
+    return cell;
+  }
+
+  // ==================== SHEET 1: Ranked_Watersheds ====================
   var colSpecs = [
-    { label: "Priority rank",              db: "Priority_Rank",      numFmt: "0" },
-    { label: "Priority tier",              db: "Priority_Tier",      numFmt: "@" },
-    { label: "Watershed ID (Level 12)",    db: "Lev12_ID",           numFmt: "0" },
-    { label: "HydroBASINS ID",             db: "HYBAS_ID",           numFmt: "0" },
-    { label: "Catchment name",             db: "Catchment",          numFmt: "@" },
-    { label: "River or lake basin name",   db: "Basin",              numFmt: "@" },
-    { label: "Water Management Zone",      db: "Water_Mana",         numFmt: "@" },
-    { label: "Watershed raster area (ha)", db: "Watershed_AreaHa",   numFmt: "#,##0.0" },
-    { label: "Total population, 2024",     db: "Pop_Total",          numFmt: "#,##0" },
-    { label: "Tourism proximity tier",     db: "Tourism_PA13_Band",  numFmt: "@" },
-    { label: "District/City name (2024)",  db: "dname2024",          numFmt: "@" },
-    { label: "Institutional capacity tier",db: "InstCap_v01",        numFmt: "@" },
-    { label: "Final priority score",       db: "Final_Priority_Score", numFmt: "0.0000" }
+    { label: "Priority rank",              db: "Priority_Rank",      numFmt: "0",       w: 8.7,  align: "center" },
+    { label: "Priority tier",              db: "Priority_Tier",      numFmt: "General", w: 17.5, align: "left"   },
+    { label: "Watershed ID (Level 12)",    db: "Lev12_ID",           numFmt: "0",       w: 14.2, align: "center" },
+    { label: "HydroBASINS ID",             db: "HYBAS_ID",           numFmt: "0",       w: 13.0, align: "center" },
+    { label: "Catchment name",             db: "Catchment",          numFmt: "General", w: 17.5, align: "left"   },
+    { label: "River or lake basin name",   db: "Basin",              numFmt: "General", w: 13.0, align: "left"   },
+    { label: "Water Management Zone",      db: "Water_Mana",         numFmt: "General", w: 13.0, align: "left"   },
+    { label: "Watershed raster area (ha)", db: "Watershed_AreaHa",   numFmt: "#,##0.0", w: 14.7, align: "right"  },
+    { label: "Total population, 2024",     db: "Pop_Total",          numFmt: "#,##0",   w: 13.0, align: "right"  },
+    { label: "Tourism proximity tier",     db: "Tourism_PA13_Band",  numFmt: "General", w: 20.8, align: "left"   },
+    { label: "District/City name (2024)",  db: "dname2024",          numFmt: "General", w: 17.5, align: "left"   },
+    { label: "Institutional capacity tier",db: "InstCap_v01",        numFmt: "General", w: 22.5, align: "left"   },
+    { label: "Final priority score",       db: "Final_Priority_Score", numFmt: "0.0000",w: 13.7, align: "right"  }
   ];
 
-  // Pillar sub-scores
   state.pillars.forEach(function(p){
     var pSlug = p.name.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
     colSpecs.push({
-      label: p.name + " — pillar score",
+      label: p.name + " \u2014 pillar score",
       db: "PillarScore_" + pSlug,
-      numFmt: "0.0000"
+      numFmt: "0.0000",
+      w: 13.0,
+      align: "right"
     });
   });
 
-  // Selected variables: original value + percentile score
   actVars.forEach(function(v){
-    var nf = v.fmt === "int" ? "#,##0" : (v.fmt === "dec1" ? "0.0" : (v.fmt === "dec2" ? "0.00" : (v.fmt === "dec3" ? "0.000" : (v.fmt === "pct1" ? "0.0000" : "0.0000"))));
+    var nf = v.fmt === "int" ? "#,##0" : (v.fmt === "dec1" ? "0.0" : (v.fmt === "dec2" ? "0.00" : (v.fmt === "dec3" ? "0.000" : "0.0000")));
     colSpecs.push({
       label: v.name + " (original value)",
       db: v.key,
-      numFmt: v.fmt === "tier" ? "@" : nf
+      numFmt: v.fmt === "tier" ? "General" : nf,
+      w: 15.0,
+      align: v.fmt === "tier" ? "left" : "right"
     });
     colSpecs.push({
       label: v.name + " (percentile score)",
       db: v.key + "__pctile",
-      numFmt: "0.000"
+      numFmt: "0.000",
+      w: 13.0,
+      align: "right"
     });
   });
 
-  // SLM variables (all SLM01 footprint + v04_SLM01 scenario & change variables)
+  var dbToColLetter = {};
   SLM_META.forEach(function(sm){
-    var nf = sm.key === "SLM01_Pixels" ? "#,##0" : (sm.key.indexOf("PctChg") >= 0 ? "0.00" : "0.00");
+    var nf = sm.key === "SLM01_Pixels" ? "#,##0" : "0.00";
     colSpecs.push({
       label: "SLM: " + sm.label,
       db: sm.key,
-      numFmt: nf
+      numFmt: nf,
+      w: 13.5,
+      align: "right"
     });
   });
+  colSpecs.forEach(function(c, idx){
+    dbToColLetter[c.db] = XLSX.utils.encode_col(idx);
+  });
 
-  var labelRow = colSpecs.map(function(c){ return c.label; });
-  var dbRow    = colSpecs.map(function(c){ return c.db; });
+  var ws = {};
+  var nCols = colSpecs.length;
+  var nRows = shown.length + 2;
 
-  var dataRows = shown.map(function(w){
-    var row = [
+  // Row 1 (display labels, height 78) & Row 2 (hidden DB variable names, height 50)
+  for(var C = 0; C < nCols; C++){
+    var spec = colSpecs[C];
+    var bL = C === 0 ? "thin" : null;
+    var bR = C === nCols - 1 ? "thin" : null;
+    ws[XLSX.utils.encode_cell({ r: 0, c: C })] = makeCell(spec.label, {
+      sz: 12, bold: true, color: NAVY_DARK, fill: HDR_FILL,
+      h: "center", v: "center", wrap: true,
+      bTop: "thin", bTopColor: BDR_LIGHT, bLeft: bL, bRight: bR
+    });
+    ws[XLSX.utils.encode_cell({ r: 1, c: C })] = makeCell(spec.db, {
+      sz: 8, bold: true, color: NAVY_DARK, fill: HDR_FILL,
+      h: "center", v: "center", wrap: true,
+      bBottom: "medium", bBottomColor: NAVY_DARK, bLeft: bL, bRight: bR
+    });
+  }
+
+  // Data rows (Row 3..N+2, height 18, alternating #FFFFFF and #F8F8F8)
+  shown.forEach(function(w, idx){
+    var R = idx + 2;
+    var rowBg = (idx % 2 === 1) ? ZEBRA_BG : WHITE_BG;
+    var isLast = (idx === shown.length - 1);
+    var vals = [
       w._rank,
       TIERS[w._tier][0],
       w.id,
@@ -1080,317 +1172,270 @@ function buildWorkbookExport(){
       Number(w._score.toFixed(4))
     ];
     state.pillars.forEach(function(p){
-      row.push(Number(((w._p && w._p[p.name]) || 0).toFixed(4)));
+      vals.push(Number(((w._p && w._p[p.name]) || 0).toFixed(4)));
     });
     actVars.forEach(function(v){
       var orig = (v.key === "InstCap_v01_ord") ? (w.InstCap_v01 || "No Data") : (w[v.key] != null ? w[v.key] : "");
       var pct  = (w._v && w._v[v.key] != null) ? Number(w._v[v.key].toFixed(3)) : 0;
-      row.push(orig);
-      row.push(pct);
+      vals.push(orig);
+      vals.push(pct);
     });
     SLM_META.forEach(function(sm){
-      row.push(w[sm.key] != null ? w[sm.key] : "");
+      vals.push(w[sm.key] != null ? w[sm.key] : "");
     });
-    return row;
-  });
 
-  var aoa = [labelRow, dbRow].concat(dataRows);
-  var ws = XLSX.utils.aoa_to_sheet(aoa);
-
-  // Hide Row 2 (0-indexed row 1: database variable names with underscores)
-  ws["!rows"] = [
-    { hpt: 28 },
-    { hpt: 16, hidden: true }
-  ];
-  for(var rIdx = 2; rIdx < aoa.length; rIdx++){
-    ws["!rows"].push({ hpt: 19 });
-  }
-
-  // Freeze header rows (above row 3) and enable AutoFilter across label row + data
-  ws["!freeze"] = { xSplit: 0, ySplit: 2, topLeftCell: "A3", activeCell: "A3", state: "frozen" };
-  var lastColRef = XLSX.utils.encode_col(colSpecs.length - 1);
-  var lastRowRef = Math.max(2, aoa.length);
-  ws["!autofilter"] = { ref: "A1:" + lastColRef + lastRowRef };
-
-  // Set readable column widths & number formats
-  ws["!cols"] = colSpecs.map(function(c){
-    var w = Math.max(13, Math.min(34, c.label.length + 3));
-    return { wch: w };
-  });
-
-  var range = XLSX.utils.decode_range(ws["!ref"]);
-  for(var R = 2; R <= range.e.r; R++){
-    for(var C = 0; C <= range.e.c; C++){
-      var addr = XLSX.utils.encode_cell({ r: R, c: C });
-      var cell = ws[addr];
-      if(!cell) continue;
-      var spec = colSpecs[C];
-      if(typeof cell.v === "number" && spec && spec.numFmt && spec.numFmt !== "@"){
-        cell.z = spec.numFmt;
-      }
+    for(var C = 0; C < nCols; C++){
+      var sp = colSpecs[C];
+      var v = vals[C];
+      ws[XLSX.utils.encode_cell({ r: R, c: C })] = makeCell(v, {
+        sz: 12,
+        bold: false,
+        color: TEXT_DARK,
+        fill: rowBg,
+        h: typeof v === "number" ? sp.align : (sp.align === "center" ? "center" : "left"),
+        v: "center",
+        z: (typeof v === "number" && sp.numFmt !== "General") ? sp.numFmt : undefined,
+        bLeft: C === 0 ? "thin" : null,
+        bRight: C === nCols - 1 ? "thin" : null,
+        bBottom: isLast ? "thin" : null
+      });
     }
+  });
+
+  var lastColRef = XLSX.utils.encode_col(nCols - 1);
+  ws["!ref"] = "A1:" + lastColRef + Math.max(2, nRows);
+  ws["!rows"] = [{ hpt: 78 }, { hpt: 50, hidden: true }];
+  for(var ri = 2; ri < nRows; ri++) ws["!rows"].push({ hpt: 18 });
+  ws["!cols"] = colSpecs.map(function(c){ return { wch: c.w }; });
+  ws["!freeze"] = { xSplit: 11, ySplit: 2, topLeftCell: "L3", activeCell: "L3", state: "frozen" };
+  ws["!views"]  = [{ state: "frozen", xSplit: 11, ySplit: 2, topLeftCell: "L3", activePane: "bottomRight" }];
+  ws["!autofilter"] = { ref: "A1:" + lastColRef + Math.max(2, nRows) };
+
+  // ==================== SHEET 2: Model_Summary (Combined Model Details + SLM Top 100/200/500) ====================
+  var wsSum = {};
+  var sumRowHeights = [];
+
+  function setSumRowBanner(r0, title, subVal){
+    for(var c = 0; c < 5; c++){
+      var txt = (c === 0) ? title : ((c === 1 && subVal !== undefined) ? subVal : "");
+      wsSum[XLSX.utils.encode_cell({ r: r0, c: c })] = makeCell(txt, {
+        sz: 12, bold: (r0 === 0), color: WHITE_BG, fill: NAVY_DARK, h: "left", v: "center"
+      });
+    }
+    sumRowHeights[r0] = { hpt: 15.5 };
   }
 
-  // ---------- Build Sheet 2: SLM Aggregate Benefits (First 200 Hydrosheds) ----------
-  var top200 = shown.slice(0, 200);
-  var agg200 = computeSlmAggregates(top200);
-  var aggAll = computeSlmAggregates(shown);
+  function setSumSectionBar(r0, title){
+    for(var c = 0; c < 5; c++){
+      wsSum[XLSX.utils.encode_cell({ r: r0, c: c })] = makeCell(c === 0 ? title : "", {
+        sz: 12, bold: true, color: NAVY_DARK, fill: SEC_FILL, h: "left", v: "center"
+      });
+    }
+    sumRowHeights[r0] = { hpt: 15.5 };
+  }
 
-  var slmAoa = [
-    ["Uganda Watershed Prioritization — Aggregate SLM Benefits & Area Summary (First 200 Ranked Hydrosheds)"],
-    ["Generated", new Date().toISOString(), "Hydrosheds in Top-200 Subset", agg200.count, "Total Filtered Hydrosheds", aggAll.count],
-    [],
-    ["1. Total Hydroshed Area & SLM Intervention Footprint (First 200 Hydrosheds)"],
-    ["Metric", "Database Field", "Unit", "First 200 Hydrosheds", "All Filtered Hydrosheds (" + aggAll.count + ")", "Share of All Filtered (%)"],
-    [
-      "Number of ranked hydrosheds included",
-      "Lev12_ID (count)",
-      "count",
-      agg200.count,
-      aggAll.count,
-      aggAll.count > 0 ? Number(((agg200.count / aggAll.count) * 100).toFixed(2)) : 0
-    ],
-    [
-      "Total area of hydrosheds (ha)",
-      "Watershed_AreaHa",
-      "ha",
-      Number(agg200.totWsAreaHa.toFixed(2)),
-      Number(aggAll.totWsAreaHa.toFixed(2)),
-      aggAll.totWsAreaHa > 0 ? Number(((agg200.totWsAreaHa / aggAll.totWsAreaHa) * 100).toFixed(2)) : 0
-    ],
-    [
-      "Total area of hydrosheds (km²)",
-      "Watershed_AreaHa / 100",
-      "km²",
-      Number((agg200.totWsAreaHa / 100).toFixed(2)),
-      Number((aggAll.totWsAreaHa / 100).toFixed(2)),
-      aggAll.totWsAreaHa > 0 ? Number(((agg200.totWsAreaHa / aggAll.totWsAreaHa) * 100).toFixed(2)) : 0
-    ],
-    [
-      "Total SLM intervention area (ha)",
-      "SLM01_AreaHa",
-      "ha",
-      Number(agg200.totSlmAreaHa.toFixed(2)),
-      Number(aggAll.totSlmAreaHa.toFixed(2)),
-      aggAll.totSlmAreaHa > 0 ? Number(((agg200.totSlmAreaHa / aggAll.totSlmAreaHa) * 100).toFixed(2)) : 0
-    ],
-    [
-      "Total SLM intervention area (km²)",
-      "SLM01_AreaHa / 100",
-      "km²",
-      Number((agg200.totSlmAreaHa / 100).toFixed(2)),
-      Number((aggAll.totSlmAreaHa / 100).toFixed(2)),
-      aggAll.totSlmAreaHa > 0 ? Number(((agg200.totSlmAreaHa / aggAll.totSlmAreaHa) * 100).toFixed(2)) : 0
-    ],
-    [
-      "Total SLM targeted area pixels (count)",
-      "SLM01_Pixels",
-      "pixels",
-      Math.round(agg200.totSlmPixels),
-      Math.round(aggAll.totSlmPixels),
-      aggAll.totSlmPixels > 0 ? Number(((agg200.totSlmPixels / aggAll.totSlmPixels) * 100).toFixed(2)) : 0
-    ],
-    [
-      "Aggregate SLM share of total hydroshed area (0–1)",
-      "SLM01_Share_Watershed",
-      "ratio (0–1)",
-      Number(agg200.slmShareOfWs.toFixed(4)),
-      Number(aggAll.slmShareOfWs.toFixed(4)),
-      ""
-    ],
-    [
-      "Aggregate SLM share of total hydroshed area (%)",
-      "SLM01_Share_Watershed * 100",
-      "%",
-      Number((agg200.slmShareOfWs * 100).toFixed(2)),
-      Number((aggAll.slmShareOfWs * 100).toFixed(2)),
-      ""
-    ],
-    [
-      "Total population in hydrosheds, 2024",
-      "Pop_Total",
-      "persons",
-      Math.round(agg200.totPop),
-      Math.round(aggAll.totPop),
-      aggAll.totPop > 0 ? Number(((agg200.totPop / aggAll.totPop) * 100).toFixed(2)) : 0
-    ],
-    [],
-    ["2. Headline Aggregate SLM Ecosystem Service Benefits (First 200 Hydrosheds)"],
-    [
-      "Ecosystem Service Benefit",
-      "Total Benefit Variable",
-      "Unit",
-      "Total Benefit (First 200 Hydrosheds)",
-      "Benefit per ha of SLM (First 200)",
-      "Benefit per ha of Hydroshed (First 200)",
-      "Aggregate % Change from Baseline (First 200)",
-      "Total Benefit (All Filtered Hydrosheds)"
-    ],
-    [
-      "Avoided Sediment Export",
-      "sed_export_Avoided_Total_v03tov04_SLM01",
-      "t/yr",
-      Number((agg200.sums["sed_export_Avoided_Total_v03tov04_SLM01"] || 0).toFixed(2)),
-      Number((agg200.aggVal["sed_export_Benefit_per_SLM_ha_v03tov04_SLM01"] || 0).toFixed(4)),
-      Number((agg200.aggVal["sed_export_Avoided_per_ha_v03tov04_SLM01"] || 0).toFixed(4)),
-      Number((agg200.aggVal["sed_export_PctChg_Total_v03tov04_SLM01"] || 0).toFixed(2)),
-      Number((aggAll.sums["sed_export_Avoided_Total_v03tov04_SLM01"] || 0).toFixed(2))
-    ],
-    [
-      "Avoided Nitrogen Export",
-      "n_total_export_Avoided_Total_v03tov04_SLM01",
-      "kg/yr",
-      Number((agg200.sums["n_total_export_Avoided_Total_v03tov04_SLM01"] || 0).toFixed(2)),
-      Number((agg200.aggVal["n_total_export_Benefit_per_SLM_ha_v03tov04_SLM01"] || 0).toFixed(4)),
-      Number((agg200.aggVal["n_total_export_Avoided_per_ha_v03tov04_SLM01"] || 0).toFixed(4)),
-      Number((agg200.aggVal["n_total_export_PctChg_Total_v03tov04_SLM01"] || 0).toFixed(2)),
-      Number((aggAll.sums["n_total_export_Avoided_Total_v03tov04_SLM01"] || 0).toFixed(2))
-    ],
-    [
-      "Avoided Phosphorus Export",
-      "p_surface_export_Avoided_Total_v03tov04_SLM01",
-      "kg/yr",
-      Number((agg200.sums["p_surface_export_Avoided_Total_v03tov04_SLM01"] || 0).toFixed(2)),
-      Number((agg200.aggVal["p_surface_export_Benefit_per_SLM_ha_v03tov04_SLM01"] || 0).toFixed(4)),
-      Number((agg200.aggVal["p_surface_export_Avoided_per_ha_v03tov04_SLM01"] || 0).toFixed(4)),
-      Number((agg200.aggVal["p_surface_export_PctChg_Total_v03tov04_SLM01"] || 0).toFixed(2)),
-      Number((aggAll.sums["p_surface_export_Avoided_Total_v03tov04_SLM01"] || 0).toFixed(2))
-    ],
-    [
-      "Carbon Storage Gain",
-      "c_storage_bas_Gain_Total_v03tov04_SLM01",
-      "t C",
-      Number((agg200.sums["c_storage_bas_Gain_Total_v03tov04_SLM01"] || 0).toFixed(2)),
-      Number((agg200.aggVal["c_storage_bas_Benefit_per_SLM_ha_v03tov04_SLM01"] || 0).toFixed(4)),
-      Number((agg200.aggVal["c_storage_bas_Gain_per_ha_v03tov04_SLM01"] || 0).toFixed(4)),
-      Number((agg200.aggVal["c_storage_bas_PctChg_Total_v03tov04_SLM01"] || 0).toFixed(2)),
-      Number((aggAll.sums["c_storage_bas_Gain_Total_v03tov04_SLM01"] || 0).toFixed(2))
-    ],
-    [
-      "CO₂e Sequestration Gain",
-      "c_storage_bas_CO2e_Gain_Total_v03tov04_SLM01",
-      "tCO₂e",
-      Number((agg200.sums["c_storage_bas_CO2e_Gain_Total_v03tov04_SLM01"] || 0).toFixed(2)),
-      agg200.totSlmAreaHa > 0 ? Number(((agg200.sums["c_storage_bas_CO2e_Gain_Total_v03tov04_SLM01"] || 0) / agg200.totSlmAreaHa).toFixed(4)) : 0,
-      agg200.totWsAreaHa > 0 ? Number(((agg200.sums["c_storage_bas_CO2e_Gain_Total_v03tov04_SLM01"] || 0) / agg200.totWsAreaHa).toFixed(4)) : 0,
-      Number((agg200.aggVal["c_storage_bas_PctChg_Total_v03tov04_SLM01"] || 0).toFixed(2)),
-      Number((aggAll.sums["c_storage_bas_CO2e_Gain_Total_v03tov04_SLM01"] || 0).toFixed(2))
-    ],
-    [],
-    ["3. All SLM Variables — Aggregate Values Across First 200 Ranked Hydrosheds"],
-    [
-      "SLM Variable Label",
-      "Database Variable Name",
-      "Primary Aggregation Method",
-      "Aggregate Value (First 200 Hydrosheds)",
-      "Sum Across First 200 Hydrosheds",
-      "Mean Across First 200 Hydrosheds",
-      "Valid Hydroshed Count (Top 200)",
-      "Aggregate Value (All Filtered Hydrosheds)"
-    ]
+  // Title & timestamp (Rows 1-2)
+  setSumRowBanner(0, "Uganda Watershed Prioritization \u2014 Export Summary");
+  setSumRowBanner(1, "Generated", new Date().toISOString());
+  sumRowHeights[2] = { hpt: 15.5 };
+
+  // Section 1: Active Filters & Domain (Row 4+)
+  var activeTourLabels = [];
+  if(typeof tourFilterBands === "object"){
+    if(tourFilterBands[0])   activeTourLabels.push("Intersects (0 km)");
+    if(tourFilterBands[25])  activeTourLabels.push(">0 to 25 km");
+    if(tourFilterBands[50])  activeTourLabels.push(">25-50 km");
+    if(tourFilterBands[100]) activeTourLabels.push(">50-100 km");
+  }
+  var filterRows = [
+    ["Min watershed area (ha)",     $("fMinWsArea").value || "None"],
+    ["Min SLM intervention area (ha)",$("fMinSlmArea").value || "None"],
+    ["Tourism PA13 distance filter",  activeTourLabels.length ? activeTourLabels.join(", ") : "No Tourism filter"],
+    ["WMZ",                           $("fWmz").value],
+    ["Basin",                         $("fBasin").value],
+    ["Catchment",                     $("fCatchment").value],
+    ["Institutional capacity filter", $("fInstCap").value],
+    ["Priority tier filter",          $("fTier").value],
+    ["Search query",                  $("fSearch").value.trim() || "(none)"],
+    ["Exported watersheds",           shown.length + " of " + W.length + " terrestrial domain"]
   ];
 
-  // Add hydroshed area and SLM intervention area at the top of the all-variables table as well
-  slmAoa.push([
-    "Total area of hydrosheds (ha)",
-    "Watershed_AreaHa",
-    "Sum of totals across hydrosheds",
-    Number(agg200.totWsAreaHa.toFixed(2)),
-    Number(agg200.totWsAreaHa.toFixed(2)),
-    agg200.count > 0 ? Number((agg200.totWsAreaHa / agg200.count).toFixed(2)) : 0,
-    agg200.count,
-    Number(aggAll.totWsAreaHa.toFixed(2))
-  ]);
-
-  SLM_META.forEach(function(sm){
-    var k = sm.key;
-    var dec = k === "SLM01_Pixels" ? 0 : (k.indexOf("_Total_") >= 0 || k === "SLM01_AreaHa" || k.indexOf("PctChg") >= 0 ? 2 : 4);
-    var agg200V = agg200.aggVal[k] != null ? Number(agg200.aggVal[k].toFixed(dec)) : "";
-    var sum200V = agg200.sums[k] != null ? Number(agg200.sums[k].toFixed(dec)) : "";
-    var mean200V = agg200.means[k] != null ? Number(agg200.means[k].toFixed(4)) : "";
-    var aggAllV = aggAll.aggVal[k] != null ? Number(aggAll.aggVal[k].toFixed(dec)) : "";
-    slmAoa.push([
-      sm.label,
-      k,
-      agg200.aggMethod[k],
-      agg200V,
-      sum200V,
-      mean200V,
-      agg200.counts[k] || 0,
-      aggAllV
-    ]);
+  var curR = 3;
+  setSumSectionBar(curR++, "Active Filters & Domain");
+  wsSum[XLSX.utils.encode_cell({ r: curR, c: 0 })] = makeCell("Setting", {
+    sz: 12, bold: true, color: NAVY_DARK, fill: HDR_FILL, h: "left", v: "center", wrap: true,
+    bTop: "thin", bBottom: "medium", bBottomColor: NAVY_DARK, bLeft: "thin"
   });
+  wsSum[XLSX.utils.encode_cell({ r: curR, c: 1 })] = makeCell("Value", {
+    sz: 12, bold: true, color: NAVY_DARK, fill: HDR_FILL, h: "left", v: "center", wrap: true,
+    bTop: "thin", bBottom: "medium", bBottomColor: NAVY_DARK, bRight: "thin"
+  });
+  sumRowHeights[curR++] = { hpt: 26 };
 
-  var wsSlm = XLSX.utils.aoa_to_sheet(slmAoa);
-  wsSlm["!cols"] = [
-    { wch: 46 },
-    { wch: 46 },
-    { wch: 40 },
-    { wch: 30 },
-    { wch: 28 },
-    { wch: 28 },
-    { wch: 26 },
-    { wch: 30 }
+  filterRows.forEach(function(pair, idx){
+    var bg = (idx % 2 === 1) ? ZEBRA_BG : WHITE_BG;
+    var isLast = (idx === filterRows.length - 1);
+    wsSum[XLSX.utils.encode_cell({ r: curR, c: 0 })] = makeCell(pair[0], {
+      sz: 12, color: TEXT_DARK, fill: bg, h: "left", v: "center", bLeft: "thin", bBottom: isLast ? "thin" : null
+    });
+    wsSum[XLSX.utils.encode_cell({ r: curR, c: 1 })] = makeCell(pair[1], {
+      sz: 12, color: TEXT_DARK, fill: bg, h: "left", v: "center", bRight: "thin", bBottom: isLast ? "thin" : null
+    });
+    sumRowHeights[curR++] = { hpt: 20 };
+  });
+  sumRowHeights[curR++] = { hpt: 15.5 };
+
+  // Section 2: Pillar Weights & Effective Shares
+  setSumSectionBar(curR++, "Pillar Weights & Effective Shares");
+  ["Pillar", "Configured Weight", "Effective Normalized Weight"].forEach(function(hTxt, ci){
+    wsSum[XLSX.utils.encode_cell({ r: curR, c: ci })] = makeCell(hTxt, {
+      sz: 12, bold: true, color: NAVY_DARK, fill: HDR_FILL, h: ci === 0 ? "left" : "right", v: "center", wrap: true,
+      bTop: "thin", bBottom: "medium", bBottomColor: NAVY_DARK,
+      bLeft: ci === 0 ? "thin" : null, bRight: ci === 2 ? "thin" : null
+    });
+  });
+  sumRowHeights[curR++] = { hpt: 26 };
+
+  state.pillars.forEach(function(p, idx){
+    var bg = (idx % 2 === 1) ? ZEBRA_BG : WHITE_BG;
+    var isLast = (idx === state.pillars.length - 1);
+    wsSum[XLSX.utils.encode_cell({ r: curR, c: 0 })] = makeCell(p.name, {
+      sz: 12, color: TEXT_DARK, fill: bg, h: "left", v: "center", bLeft: "thin", bBottom: isLast ? "thin" : null
+    });
+    wsSum[XLSX.utils.encode_cell({ r: curR, c: 1 })] = makeCell(p.weight, {
+      sz: 12, color: TEXT_DARK, fill: bg, h: "right", v: "center", z: "0%", bBottom: isLast ? "thin" : null
+    });
+    wsSum[XLSX.utils.encode_cell({ r: curR, c: 2 })] = makeCell(Number((eff[p.name] || 0).toFixed(4)), {
+      sz: 12, color: TEXT_DARK, fill: bg, h: "right", v: "center", z: "0%", bRight: "thin", bBottom: isLast ? "thin" : null
+    });
+    sumRowHeights[curR++] = { hpt: 20 };
+  });
+  sumRowHeights[curR++] = { hpt: 15.5 };
+
+  // Section 3: Selected Scoring Variables
+  setSumSectionBar(curR++, "Selected Scoring Variables");
+  ["Pillar", "Display Label", "Database Variable Name", "Direction", "Weight in Pillar"].forEach(function(hTxt, ci){
+    wsSum[XLSX.utils.encode_cell({ r: curR, c: ci })] = makeCell(hTxt, {
+      sz: 12, bold: true, color: NAVY_DARK, fill: HDR_FILL,
+      h: ci === 3 ? "center" : (ci === 4 ? "right" : "left"), v: "center", wrap: true,
+      bTop: "thin", bBottom: "medium", bBottomColor: NAVY_DARK,
+      bLeft: ci === 0 ? "thin" : null, bRight: ci === 4 ? "thin" : null
+    });
+  });
+  sumRowHeights[curR++] = { hpt: 26 };
+
+  actVars.forEach(function(v, idx){
+    var bg = (idx % 2 === 1) ? ZEBRA_BG : WHITE_BG;
+    var isLast = (idx === actVars.length - 1);
+    var vals = [v.pillar, v.name, v.key, v.dir === "lower" ? "Lower (-)" : "Higher (+)", v.weight];
+    vals.forEach(function(val, ci){
+      wsSum[XLSX.utils.encode_cell({ r: curR, c: ci })] = makeCell(val, {
+        sz: 12, color: TEXT_DARK, fill: bg,
+        h: ci === 3 ? "center" : (ci === 4 ? "right" : "left"), v: "center",
+        bLeft: ci === 0 ? "thin" : null, bRight: ci === 4 ? "thin" : null, bBottom: isLast ? "thin" : null
+      });
+    });
+    sumRowHeights[curR++] = { hpt: 20 };
+  });
+  sumRowHeights[curR++] = { hpt: 15.5 };
+
+  // Section 4: SLM Summary Statistics — Top 100 / 200 / 500 Ranked Hydrosheds (dynamic COUNTIFS / SUMIFS formulas)
+  setSumSectionBar(curR++, "SLM Summary Statistics \u2014 Top 100 / 200 / 500 Ranked Hydrosheds");
+  var slmHdrRow1 = curR + 1; // 1-indexed Excel row for Top N numeric headers (100, 200, 500)
+  wsSum[XLSX.utils.encode_cell({ r: curR, c: 0 })] = makeCell("Metric", {
+    sz: 12, bold: true, color: NAVY_DARK, fill: HDR_FILL, h: "left", v: "center", wrap: true,
+    bTop: "thin", bBottom: "medium", bBottomColor: NAVY_DARK, bLeft: "thin"
+  });
+  wsSum[XLSX.utils.encode_cell({ r: curR, c: 1 })] = makeCell("Unit", {
+    sz: 12, bold: true, color: NAVY_DARK, fill: HDR_FILL, h: "left", v: "center", wrap: true,
+    bTop: "thin", bBottom: "medium", bBottomColor: NAVY_DARK
+  });
+  [100, 200, 500].forEach(function(topN, idxN){
+    var ci = 2 + idxN;
+    wsSum[XLSX.utils.encode_cell({ r: curR, c: ci })] = makeCell(topN, {
+      sz: 12, bold: true, color: NAVY_DARK, fill: HDR_FILL, h: "right", v: "center", wrap: true,
+      z: '"Top "0',
+      bTop: "thin", bBottom: "medium", bBottomColor: NAVY_DARK,
+      bRight: ci === 4 ? "thin" : null
+    });
+  });
+  sumRowHeights[curR++] = { hpt: 20 };
+
+  var rankCol = dbToColLetter["Priority_Rank"] || "A";
+  var areaCol = dbToColLetter["Watershed_AreaHa"] || "H";
+  var slmACol = dbToColLetter["SLM01_AreaHa"];
+  var chgNCol = dbToColLetter["n_total_export_Chg_Total_v03tov04_SLM01"];
+  var chgPCol = dbToColLetter["p_surface_export_Chg_Total_v03tov04_SLM01"];
+  var chgSCol = dbToColLetter["sed_export_Chg_Total_v03tov04_SLM01"];
+  var gainCCol= dbToColLetter["c_storage_bas_Gain_Total_v03tov04_SLM01"];
+  var gainCo2Col = dbToColLetter["c_storage_bas_CO2e_Gain_Total_v03tov04_SLM01"];
+
+  var rCount = curR + 1;
+  var rWsArea = curR + 2;
+  var rSlmArea = curR + 3;
+
+  var slmMetricRows = [
+    { label: "Hydrosheds included", unit: "count", nf: "#,##0",
+      fn: function(colL){ return 'COUNTIFS(Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'; } },
+    { label: "Total watershed area", unit: "ha", nf: "#,##0",
+      fn: function(colL){ return 'SUMIFS(Ranked_Watersheds!$' + areaCol + ':$' + areaCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'; } },
+    { label: "Total SLM intervention area", unit: "ha", nf: "#,##0",
+      fn: function(colL){ return 'SUMIFS(Ranked_Watersheds!$' + slmACol + ':$' + slmACol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'; } },
+    { label: "SLM share of watershed area", unit: "% of area", nf: "0.0%",
+      fn: function(colL){ return 'IF(' + colL + rWsArea + '=0,"",' + colL + rSlmArea + '/' + colL + rWsArea + ')'; } },
+    { label: "Change in total nitrogen export", unit: "kg/yr", nf: "#,##0;(#,##0);0",
+      fn: function(colL){ return 'SUMIFS(Ranked_Watersheds!$' + chgNCol + ':$' + chgNCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'; } },
+    { label: "Change in total phosphorus export", unit: "kg/yr", nf: "#,##0;(#,##0);0",
+      fn: function(colL){ return 'SUMIFS(Ranked_Watersheds!$' + chgPCol + ':$' + chgPCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'; } },
+    { label: "Change in total sediment export", unit: "t/yr", nf: "#,##0;(#,##0);0",
+      fn: function(colL){ return 'SUMIFS(Ranked_Watersheds!$' + chgSCol + ':$' + chgSCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'; } },
+    { label: "Total carbon stock gain", unit: "t C", nf: "#,##0;(#,##0);0",
+      fn: function(colL){ return 'SUMIFS(Ranked_Watersheds!$' + gainCCol + ':$' + gainCCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'; } },
+    { label: "Total CO\u2082e sequestration gain", unit: "tCO\u2082e", nf: "#,##0;(#,##0);0",
+      fn: function(colL){ return 'SUMIFS(Ranked_Watersheds!$' + gainCo2Col + ':$' + gainCo2Col + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'; } }
   ];
 
-  // ---------- Build Sheet 3: Scoring & Filter Summary ----------
-  var activeFilterDesc = [
-    "Min watershed area (ha): " + ($("fMinWsArea").value || "None"),
-    "Min SLM intervention area (ha): " + ($("fMinSlmArea").value || "None"),
-    "Within 100 km of PA13 button: " + (false ? "Active (PA13_100km = 1)" : "Off"),
-    "WMZ: " + $("fWmz").value,
-    "Basin: " + $("fBasin").value,
-    "Catchment: " + $("fCatchment").value,
-    "Institutional capacity filter: " + $("fInstCap").value,
-    "Priority tier filter: " + $("fTier").value,
-    "Search query: " + ($("fSearch").value.trim() || "(none)"),
-    "Exported watersheds: " + shown.length + " of " + W.length + " terrestrial domain"
+  slmMetricRows.forEach(function(mRow, idx){
+    var bg = (idx % 2 === 1) ? ZEBRA_BG : WHITE_BG;
+    var isLast = (idx === slmMetricRows.length - 1);
+    wsSum[XLSX.utils.encode_cell({ r: curR, c: 0 })] = makeCell(mRow.label, {
+      sz: 12, color: TEXT_DARK, fill: bg, h: "left", v: "center", bLeft: "thin", bBottom: isLast ? "thin" : null
+    });
+    wsSum[XLSX.utils.encode_cell({ r: curR, c: 1 })] = makeCell(mRow.unit, {
+      sz: 12, color: TEXT_DARK, fill: bg, h: "left", v: "center", bRight: "thin", bBottom: isLast ? "thin" : null
+    });
+    ["C", "D", "E"].forEach(function(colL, idxN){
+      var ci = 2 + idxN;
+      wsSum[XLSX.utils.encode_cell({ r: curR, c: ci })] = makeCell(0, {
+        sz: 12, color: TEXT_DARK, fill: bg, h: "right", v: "center",
+        f: mRow.fn(colL), z: mRow.nf,
+        bRight: ci === 4 ? "thin" : null, bBottom: isLast ? "thin" : null
+      });
+    });
+    sumRowHeights[curR++] = { hpt: 20 };
+  });
+
+  wsSum[XLSX.utils.encode_cell({ r: curR, c: 0 })] = makeCell(
+    "Cumulative across Priority ranks 1\u2013N (Ranked_Watersheds). Change = SLM scenario minus baseline, so negative values are reductions. Edit the Top-N headers in row " + slmHdrRow1 + " to recalculate.",
+    { sz: 9, italic: true, color: TEXT_NOTE, h: "left", v: "center" }
+  );
+  sumRowHeights[curR++] = { hpt: 15.5 };
+
+  wsSum["!ref"] = "A1:E" + curR;
+  wsSum["!rows"] = sumRowHeights;
+  wsSum["!cols"] = [
+    { wch: 38.5 },
+    { wch: 48.5 },
+    { wch: 41.7 },
+    { wch: 18.5 },
+    { wch: 18.5 }
   ];
-
-  var sumAoa = [
-    ["Uganda Watershed Prioritization — Export Summary"],
-    ["Generated", new Date().toISOString()],
-    [],
-    ["Active Filters & Domain"],
-    ["Setting", "Value"]
-  ];
-  activeFilterDesc.forEach(function(line){
-    var parts = line.split(": ");
-    sumAoa.push([parts[0], parts.slice(1).join(": ")]);
-  });
-
-  sumAoa.push([]);
-  sumAoa.push(["Pillar Weights & Effective Shares"]);
-  sumAoa.push(["Pillar", "Configured Weight", "Effective Normalized Weight"]);
-  state.pillars.forEach(function(p){
-    sumAoa.push([p.name, p.weight, Number((eff[p.name] || 0).toFixed(4))]);
-  });
-
-  sumAoa.push([]);
-  sumAoa.push(["Selected Scoring Variables"]);
-  sumAoa.push(["Pillar", "Display Label", "Database Variable Name", "Direction", "Weight in Pillar"]);
-  actVars.forEach(function(v){
-    sumAoa.push([v.pillar, v.name, v.key, v.dir === "lower" ? "Lower (-)" : "Higher (+)", v.weight]);
-  });
-
-  var wsSum = XLSX.utils.aoa_to_sheet(sumAoa);
-  wsSum["!cols"] = [{ wch: 30 }, { wch: 42 }, { wch: 44 }, { wch: 16 }, { wch: 16 }];
 
   var wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Ranked_Watersheds");
-  XLSX.utils.book_append_sheet(wb, wsSlm, "SLM_Benefits_Top200");
   XLSX.utils.book_append_sheet(wb, wsSum, "Model_Summary");
   return wb;
 }
-
-$("xlsxBtn").onclick = function(){
-  if(typeof XLSX === "undefined"){
-    alert("Excel export library could not load. Please check your internet connection and reload.");
-    return;
-  }
-  var wb = buildWorkbookExport();
-  XLSX.writeFile(wb, "uganda_watershed_prioritization.xlsx");
-};
 
 // Boot
 initPolygons();
