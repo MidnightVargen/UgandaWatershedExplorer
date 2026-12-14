@@ -22,11 +22,11 @@ var WMZ_COL = {
   "Victoria WMZ":   "#2e7d32"
 };
 var TOUR_COL = {
-  0:   ["0 km (Direct overlap)", "#0d47a1"],
-  25:  ["Within 25 km",          "#1976d2"],
-  50:  ["Within 50 km",          "#4fc3f7"],
-  100: ["Within 100 km",         "#b3e5fc"],
-  999: ["Outside 100 km",        "#cfd8dc"]
+  0:   ["Intersects (0 km)", "#0d47a1"],
+  25:  [">0 to 25 km",       "#1976d2"],
+  50:  [">25\u201350 km",    "#4fc3f7"],
+  100: [">50\u2013100 km",   "#b3e5fc"],
+  999: ["Outside 100 km",    "#cfd8dc"]
 };
 var INST_COL = {
   "Highly Satisfactory":     "#1b5e20",
@@ -378,7 +378,8 @@ $("resetBtn").onclick = function(){
   $("fInstCap").value = "all";
   $("fTier").value = "all";
   $("fSearch").value = "";
-  ["ovDistricts", "ovPa13", "ovWmz", "ovBasins"].forEach(function(id){ if($(id)) $(id).checked = false; });
+  ["ovDistricts", "ovPa13", "ovWmz"].forEach(function(id){ if($(id)) $(id).checked = false; });
+  if($("ovBasins")) $("ovBasins").checked = true;
   if($("ovLabels")) $("ovLabels").checked = true;
   syncOverlaysAndLabels();
   window._fit = true;
@@ -418,7 +419,10 @@ function filtered(){
     if(basin !== "all" && w.basin !== basin) return false;
     if(cat !== "all" && w.catchment !== cat) return false;
     if(activeTourKeys.length > 0){
-      var matchesTour = activeTourKeys.some(function(k){ return w[k] === 1; });
+      var bandMap = { PA13_000km: 0, PA13_025km: 25, PA13_050km: 50, PA13_100km: 100 };
+      var matchesTour = activeTourKeys.some(function(k){
+        return bandMap[k] !== undefined ? (w.pa_band === bandMap[k]) : (w[k] === 1);
+      });
       if(!matchesTour) return false;
     }
     if(ic !== "all"){
