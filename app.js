@@ -1087,6 +1087,7 @@ function buildWorkbookExport(){
   var WHITE_BG  = "FFFFFF";
   var TEXT_DARK = "262626";
   var TEXT_ROW  = "1F1F1F";
+  var TEXT_MUTED= "7F7F7F";
   var TEXT_NOTE = "595959";
   var BDR_LIGHT = "D9D9D9";
 
