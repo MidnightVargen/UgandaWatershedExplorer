@@ -39,7 +39,6 @@ var $ = function(id){ return document.getElementById(id); };
 var DEF = JSON.parse(JSON.stringify(M));
 var state = JSON.parse(JSON.stringify(M));
 var tourFilterBands = { 0: false, 25: false, 50: false, 100: false };
-var onlyEvalDistrict = false;
 var govCats = {
   "Highly Satisfactory": false,
   "Moderately Satisfactory": false,
@@ -371,35 +370,30 @@ var GOV_CAT_BTNS = [
   { id: "btnGovBelow",  cat: "Below CAPS" }
 ];
 function hasAnyGovFilter(){
-  if(onlyEvalDistrict) return true;
   return Object.keys(govCats).some(function(k){ return !!govCats[k]; });
 }
 function syncGovernanceBtns(){
-  var evalBtn = $("btnEvalDistrict");
-  if(evalBtn){
-    evalBtn.classList.toggle("active", onlyEvalDistrict);
-    evalBtn.setAttribute("aria-pressed", onlyEvalDistrict ? "true" : "false");
-  }
+  var dotCol = {
+    "Highly Satisfactory": "#1b5e20",
+    "Moderately Satisfactory": "#f57c00",
+    "Below CAPS": "#c62828"
+  };
   GOV_CAT_BTNS.forEach(function(item){
     var b = $(item.id);
     if(!b) return;
     var on = !!govCats[item.cat];
     b.classList.toggle("active", on);
     b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.innerHTML = '<span class="gov-dot" style="background:' + dotCol[item.cat] + '"></span>' + (on ? "&#10003; " : "") + item.cat;
   });
   var clrBtn = $("btnClearGov");
   if(clrBtn){
     var anyOn = hasAnyGovFilter();
     clrBtn.classList.toggle("active", !anyOn);
     clrBtn.setAttribute("aria-pressed", (!anyOn) ? "true" : "false");
+    clrBtn.innerHTML = (!anyOn ? "&#10003; " : "") + "Clear all Government Institutions filters";
   }
 }
-$("btnEvalDistrict").onclick = function(){
-  onlyEvalDistrict = !onlyEvalDistrict;
-  syncGovernanceBtns();
-  window._fit = true;
-  update();
-};
 GOV_CAT_BTNS.forEach(function(item){
   var b = $(item.id);
   if(!b) return;
@@ -411,7 +405,6 @@ GOV_CAT_BTNS.forEach(function(item){
   };
 });
 $("btnClearGov").onclick = function(){
-  onlyEvalDistrict = false;
   govCats = {
     "Highly Satisfactory": false,
     "Moderately Satisfactory": false,
@@ -436,7 +429,6 @@ $("resetBtn").onclick = function(){
   $("fCatchment").value = "all";
   tourFilterBands = { 0: false, 25: false, 50: false, 100: false };
   renderTourismButtons();
-  onlyEvalDistrict = false;
   govCats = {
     "Highly Satisfactory": false,
     "Moderately Satisfactory": false,
@@ -483,9 +475,6 @@ function filtered(){
     if(cat !== "all" && w.catchment !== cat) return false;
     if(!isNoTourismActive()){
       if(!tourFilterBands[w.pa_band]) return false;
-    }
-    if(onlyEvalDistrict){
-      if(!w.InstCap_v01 || w.InstCap_v01 === "No Data") return false;
     }
     var selGovCats = Object.keys(govCats).filter(function(k){ return !!govCats[k]; });
     if(selGovCats.length > 0){
@@ -1329,11 +1318,8 @@ function buildWorkbookExport(){
     ["Basin",                         $("fBasin").value],
     ["Catchment",                     $("fCatchment").value],
     ["Government Institutions filter",               (function(){
-      var parts = [];
-      if(onlyEvalDistrict) parts.push("Evaluated district centroids only");
       var sc = Object.keys(govCats).filter(function(k){ return !!govCats[k]; });
-      if(sc.length) parts.push("Categories: " + sc.join(", "));
-      return parts.length ? parts.join(" | ") : "None (all hydrosheds)";
+      return sc.length ? sc.join(", ") : "None (all hydrosheds)";
     })()],
     ["Priority tier filter",          $("fTier").value],
     ["Search query",                  $("fSearch").value.trim() || "(none)"],

@@ -112,22 +112,22 @@ footer{font-size:11px;color:#52606d;padding:5px 14px;background:#e8f0e5}
 .fsec-hydro{background:#1565C0}
 .fsec-tour{background:#00838F}
 .fsec-gov{background:#6A1B9A}
+
+/* Lighter (~half-darkness) pillar tints for filter buttons so they never compete with the dark header bars */
 .fsec-tour + .tour-filter-box .tour-toggles-lbl{color:#006972}
-.fsec-tour + .tour-filter-box .tbuf-btn{border-color:#80DEEA;color:#005f68;background:#f4fbfc}
+.fsec-tour + .tour-filter-box .tbuf-btn{border-color:#80DEEA;color:#006972;background:#f4fbfc}
 .fsec-tour + .tour-filter-box .tbuf-btn:hover{border-color:#00838F;background:#e0f7fa}
-.fsec-tour + .tour-filter-box .tbuf-btn.on{background:#00838F;color:#fff;border-color:#006064}
-#btnNoTourism{border-color:#00838F;background:#f4fbfc;color:#005f68}
-#btnNoTourism:hover{background:#e0f7fa}
-#btnNoTourism.active{background:#00838F;color:#fff;border-color:#006064}
-.gov-filter-btn{border-color:#6A1B9A;background:#faf5fc;color:#4A148C;margin-bottom:8px}
-.gov-filter-btn:hover{background:#f3e5f5}
-.gov-filter-btn.active{background:#6A1B9A;color:#fff;border-color:#4A148C}
+.fsec-tour + .tour-filter-box .tbuf-btn.on{background:#b2ebf2;color:#004d56;border-color:#00838F;box-shadow:inset 0 0 0 1px #00838F}
+#btnNoTourism{border-color:#80DEEA;background:#f4fbfc;color:#006972}
+#btnNoTourism:hover{border-color:#00838F;background:#e0f7fa}
+#btnNoTourism.active{background:#b2ebf2;color:#004d56;border-color:#00838F;box-shadow:inset 0 0 0 1px #00838F}
+
 
 .gov-cats-grid{display:flex;flex-direction:column;gap:5px;margin-bottom:6px}
-.gov-cat-btn{display:flex;align-items:center;justify-content:flex-start;gap:7px;padding:6px 9px;margin-bottom:0;border-color:#CE93D8;background:#faf5fc;color:#4A148C;text-align:left;font-size:11.5px}
+.gov-cat-btn{display:flex;align-items:center;justify-content:flex-start;gap:7px;padding:6px 9px;margin-bottom:0;border-color:#CE93D8;background:#faf5fc;color:#5e1688;text-align:left;font-size:11.5px}
 .gov-cat-btn:hover{border-color:#6A1B9A;background:#f3e5f5}
-.gov-cat-btn.active{background:#6A1B9A;color:#fff;border-color:#4A148C}
-.gov-dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex-shrink:0;border:1px solid rgba(0,0,0,.25)}
-.gov-clear-btn{border-color:#6A1B9A;background:#fff;color:#6A1B9A;margin-bottom:8px;font-size:11.5px;padding:5px 8px}
-.gov-clear-btn:hover{background:#f3e5f5}
-.gov-clear-btn.active{background:#6A1B9A;color:#fff;border-color:#4A148C}
+.gov-cat-btn.active{background:#e1bee7;color:#38006b;border-color:#6A1B9A;box-shadow:inset 0 0 0 1px #6A1B9A}
+.gov-dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex-shrink:0;border:1px solid rgba(0,0,0,.28)}
+.gov-clear-btn{border-color:#CE93D8;background:#faf5fc;color:#5e1688;margin-bottom:8px;font-size:11.5px;padding:5px 8px}
+.gov-clear-btn:hover{border-color:#6A1B9A;background:#f3e5f5}
+.gov-clear-btn.active{background:#e1bee7;color:#38006b;border-color:#6A1B9A;box-shadow:inset 0 0 0 1px #6A1B9A}
