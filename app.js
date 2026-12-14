@@ -10,9 +10,10 @@ var PCOL = {
 };
 var TIERS = [
   ["Tier 1 (Top 10%)",       "#1b5e20"],
-  ["Tier 2 (Top 10\u201325%)",  "#a5d6a7"],
+  ["Tier 2 (10\u201325%)",       "#a5d6a7"],
   ["Tier 3 (25\u201350%)",       "#fdd835"],
-  ["Tier 4 (Lowest 50%)",    "#ffcc80"]
+  ["Tier 4 (50\u201375%)",       "#ffcc80"],
+  ["Tier 5 (Lowest 25%)",    "#e65100"]
 ];
 var WMZ_COL = {
   "Albert WMZ":     "#1e88e5",
@@ -37,7 +38,6 @@ var INST_COL = {
 var $ = function(id){ return document.getElementById(id); };
 var DEF = JSON.parse(JSON.stringify(M));
 var state = JSON.parse(JSON.stringify(M));
-var onlyWithin100km = false;
 
 // Lookup watershed record by Lev12_ID
 var wById = {};
@@ -235,6 +235,7 @@ function renderTourismButtons(){
   if($("filterTourBtnGrid")){
     $("filterTourBtnGrid").innerHTML = tBtns;
   }
+  syncNoTourismBtn();
   document.querySelectorAll(".tbuf-btn").forEach(function(btn){
     btn.onclick = function(){
       var vi = +btn.dataset.vi;
@@ -263,6 +264,7 @@ function buildWeights(){
     };
   });
   renderTourismButtons();
+  syncNoTourismBtn();
 }
 
 function buildVars(){
@@ -329,11 +331,17 @@ document.querySelectorAll(".tab").forEach(function(t){
   };
 });
 
-function syncPa13Btn(){
-  var btn = $("btnPa13_100");
+function isNoTourismActive(){
+  var tVars = state.vars.filter(function(v){ return v.pillar === "Tourism"; });
+  return tVars.length > 0 && tVars.every(function(v){ return !v.include; });
+}
+
+function syncNoTourismBtn(){
+  var btn = $("btnNoTourism");
   if(!btn) return;
-  btn.classList.toggle("active", onlyWithin100km);
-  btn.setAttribute("aria-pressed", onlyWithin100km ? "true" : "false");
+  var offAll = isNoTourismActive();
+  btn.classList.toggle("active", offAll);
+  btn.setAttribute("aria-pressed", offAll ? "true" : "false");
 }
 
 // Filter bindings
@@ -342,10 +350,13 @@ $("fMinSlmArea").oninput = function(){ update(); };
 $("fWmz").onchange = function(){ syncHierarchy(); window._fit = true; update(); };
 $("fBasin").onchange = function(){ syncHierarchy(); window._fit = true; update(); };
 $("fCatchment").onchange = function(){ window._fit = true; update(); };
-$("btnPa13_100").onclick = function(){
-  onlyWithin100km = !onlyWithin100km;
-  syncPa13Btn();
-  window._fit = true;
+$("btnNoTourism").onclick = function(){
+  state.vars.forEach(function(v){
+    if(v.pillar === "Tourism") v.include = false;
+  });
+  renderTourismButtons();
+  buildVars();
+  syncNoTourismBtn();
   update();
 };
 ["fTourism", "fInstCap"].forEach(function(id){ $(id).onchange = function(){ window._fit = true; update(); }; });
@@ -358,13 +369,12 @@ $("fSearch").oninput = function(){ window._fit = true; update(); };
 $("resetBtn").onclick = function(){
   $("fMinWsArea").value = "500";
   $("fMinSlmArea").value = "";
-  onlyWithin100km = false;
-  syncPa13Btn();
   $("fWmz").value = "all";
   syncHierarchy();
   $("fBasin").value = "all";
   $("fCatchment").value = "all";
   $("fTourism").value = "all";
+  syncNoTourismBtn();
   $("fInstCap").value = "all";
   $("fTier").value = "all";
   $("fSearch").value = "";
@@ -381,6 +391,7 @@ $("resetW").onclick = function(){
   });
   buildWeights();
   buildVars();
+  syncNoTourismBtn();
   update();
 };
 
@@ -404,7 +415,6 @@ function filtered(){
     if(wmz !== "all" && w.wmz !== wmz) return false;
     if(basin !== "all" && w.basin !== basin) return false;
     if(cat !== "all" && w.catchment !== cat) return false;
-    if(onlyWithin100km && w.PA13_100km !== 1) return false;
     if(tour !== "all"){
       if(tour === "0" && w.PA13_000km !== 1) return false;
       if(tour === "25" && w.PA13_025km !== 1) return false;
@@ -486,10 +496,11 @@ function score(items){
   ord.forEach(function(w, i){ w._rank = (i > 0 && w._score === ord[i-1]._score) ? ord[i-1]._rank : i + 1; });
   var n = items.length;
   items.forEach(function(w){
-    if(!(w._score > 0)){ w._tier = 3; return; }
+    if(!(w._score > 0)){ w._tier = 4; return; }
     w._tier = w._rank <= Math.max(1, Math.round(n * 0.10)) ? 0
             : w._rank <= Math.max(2, Math.round(n * 0.25)) ? 1
-            : w._rank <= Math.max(3, Math.round(n * 0.50)) ? 2 : 3;
+            : w._rank <= Math.max(3, Math.round(n * 0.50)) ? 2
+            : w._rank <= Math.max(4, Math.round(n * 0.75)) ? 3 : 4;
   });
   return { ord: ord, act: act };
 }
@@ -508,7 +519,7 @@ function fmtVal(val, fmt, w){
 }
 
 function ramp(t){
-  var c = [[255,255,178],[199,233,180],[127,205,187],[44,127,184],[37,52,148]];
+  var c = [[29,78,216],[56,152,218],[198,219,232],[186,134,92],[101,50,20]];
   var k = Math.min(3.999, Math.max(0, t) * 4), i = Math.floor(k), f = k - i;
   var r = c[i].map(function(v, j){ return Math.round(v + (c[i+1][j] - v) * f); });
   return "rgb(" + r.join(",") + ")";
@@ -830,16 +841,41 @@ function update(){
 
   legendHtml(mode, maxS);
 
-  // KPIs
-  var totAreaHa = 0, t1Cnt = 0;
+  // KPIs (including SLM impacts for current ranking)
+  var totAreaHa = 0, totSlmHa = 0, chgN = 0, chgP = 0, chgSed = 0, t1Cnt = 0;
   vis.forEach(function(w){
-    if(w.area_ha) totAreaHa += w.area_ha;
+    if(typeof w.area_ha === "number" && isFinite(w.area_ha)) totAreaHa += w.area_ha;
+    var sHa = (typeof w.SLM01_AreaHa === "number" && isFinite(w.SLM01_AreaHa))
+      ? w.SLM01_AreaHa
+      : ((typeof w.slm_ha === "number" && isFinite(w.slm_ha)) ? w.slm_ha : 0);
+    totSlmHa += sHa;
+    if(typeof w.n_total_export_Chg_Total_v03tov04_SLM01 === "number" && isFinite(w.n_total_export_Chg_Total_v03tov04_SLM01)){
+      chgN += w.n_total_export_Chg_Total_v03tov04_SLM01;
+    }
+    if(typeof w.p_surface_export_Chg_Total_v03tov04_SLM01 === "number" && isFinite(w.p_surface_export_Chg_Total_v03tov04_SLM01)){
+      chgP += w.p_surface_export_Chg_Total_v03tov04_SLM01;
+    }
+    if(typeof w.sed_export_Chg_Total_v03tov04_SLM01 === "number" && isFinite(w.sed_export_Chg_Total_v03tov04_SLM01)){
+      chgSed += w.sed_export_Chg_Total_v03tov04_SLM01;
+    }
     if(w._tier === 0) t1Cnt++;
   });
-  $("kpiN").textContent = vis.length.toLocaleString();
-  $("kpiArea").textContent = (totAreaHa / 1e6).toFixed(2);
-  $("kpiT1").textContent = t1Cnt.toLocaleString();
-  $("kpiCrit").textContent = res.act.length;
+  function fmtImpact(val){
+    if(!isFinite(val) || Math.abs(val) < 0.05) return "0";
+    var sign = val > 0 ? "+" : (val < 0 ? "\u2212" : "");
+    var absV = Math.abs(val);
+    if(absV >= 1e6) return sign + (absV / 1e6).toFixed(2) + "M";
+    if(absV >= 1e4) return sign + (absV / 1e3).toFixed(1) + "k";
+    return sign + Math.round(absV).toLocaleString();
+  }
+  $("kpiSlmArea").textContent = Math.round(totSlmHa).toLocaleString();
+  $("kpiChgN").textContent    = fmtImpact(chgN);
+  $("kpiChgP").textContent    = fmtImpact(chgP);
+  $("kpiChgSed").textContent  = fmtImpact(chgSed);
+  $("kpiN").textContent       = vis.length.toLocaleString();
+  $("kpiArea").textContent    = (totAreaHa / 1e6).toFixed(2);
+  $("kpiT1").textContent      = t1Cnt.toLocaleString();
+  $("kpiCrit").textContent    = res.act.length;
 
   // Ranked table (top 200 displayed in DOM; Export Excel has all shown rows)
   var rows = shown.slice(0, 200).map(function(w){
@@ -851,7 +887,7 @@ function update(){
       '<td><b>#' + w.id + '</b><br><small style="color:#52606d">' + subLbl + '</small></td>' +
       '<td>' + wmzShort + '</td>' +
       '<td>' + w._score.toFixed(3) + '</td>' +
-      '<td><span class="tier" style="background:' + t[1] + (w._tier >= 1 ? ';color:#1e293b' : '') + '">T' + (w._tier + 1) + '</span></td>' +
+      '<td><span class="tier" style="background:' + t[1] + ((w._tier === 1 || w._tier === 2 || w._tier === 3) ? ';color:#1e293b' : '') + '">T' + (w._tier + 1) + '</span></td>' +
     '</tr>';
   }).join("");
   document.querySelector("#rankTable tbody").innerHTML = rows;
@@ -1302,7 +1338,7 @@ function buildWorkbookExport(){
   var activeFilterDesc = [
     "Min watershed area (ha): " + ($("fMinWsArea").value || "None"),
     "Min SLM intervention area (ha): " + ($("fMinSlmArea").value || "None"),
-    "Within 100 km of PA13 button: " + (onlyWithin100km ? "Active (PA13_100km = 1)" : "Off"),
+    "Within 100 km of PA13 button: " + (false ? "Active (PA13_100km = 1)" : "Off"),
     "WMZ: " + $("fWmz").value,
     "Basin: " + $("fBasin").value,
     "Catchment: " + $("fCatchment").value,
@@ -1362,6 +1398,7 @@ $("xlsxBtn").onclick = function(){
 initPolygons();
 initOverlayLayers();
 syncOverlaysAndLabels();
+syncNoTourismBtn();
 buildWeights();
 buildVars();
 window._fit = true;

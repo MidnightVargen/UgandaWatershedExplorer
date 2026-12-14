@@ -15,9 +15,12 @@
     <p>Multi-criteria scoring of 2,003 terrestrial Level 12 sub-watersheds (InVEST v03/v04_SLM01, LGMSD PA 2025 &amp; Tourism PA13) &mdash; filter, re-weight and map priorities</p>
   </div>
   <div class="kpis">
-    <div><span id="kpiN">0</span><small>watersheds shown</small></div>
-    <div><span id="kpiArea">0.0</span><small>area (M ha)</small></div>
-    <div><span id="kpiT1">0</span><small>Tier 1 watersheds</small></div>
+    <div><span id="kpiSlmArea">0</span><small>SLM area (ha)</small></div>
+    <div><span id="kpiChgN">0</span><small>&Delta; N export (kg/yr)</small></div>
+    <div><span id="kpiChgP">0</span><small>&Delta; P export (kg/yr)</small></div>
+    <div><span id="kpiChgSed">0</span><small>&Delta; Sediment (t/yr)</small></div>
+    <div class="kpi-sep"><span id="kpiN">0</span><small>shown (<span id="kpiArea">0.0</span>M ha)</small></div>
+    <div><span id="kpiT1">0</span><small>Tier 1 (top 10%)</small></div>
     <div><span id="kpiCrit">0</span><small>active criteria</small></div>
   </div>
 </header>
@@ -68,8 +71,8 @@
         <span class="tour-toggles-lbl">Include PA13 distance variables in score:</span>
         <div id="filterTourBtnGrid" class="tour-btn-grid"></div>
       </div>
-      <button type="button" id="btnPa13_100" class="filter-toggle-btn" aria-pressed="false" title="Limit to hydrosheds within 100 km of the 13 UWA-visited protected areas (PA13_100km = 1)">
-        Within 100 km of PA13 (13 visited PAs)
+      <button type="button" id="btnNoTourism" class="filter-toggle-btn" aria-pressed="false" title="Turn off all km-based Tourism variables in the priority score">
+        No Tourism filter
       </button>
       <label>Tourism potential tier (13 visited PAs)
         <select id="fTourism">
@@ -161,9 +164,10 @@
         <select id="fTier">
           <option value="all">(All tiers)</option>
           <option value="0">Tier 1 (Top 10%)</option>
-          <option value="1">Tier 2 (Top 10&ndash;25%)</option>
+          <option value="1">Tier 2 (10&ndash;25%)</option>
           <option value="2">Tier 3 (25&ndash;50%)</option>
-          <option value="3">Tier 4 (Lowest 50%)</option>
+          <option value="3">Tier 4 (50&ndash;75%)</option>
+          <option value="4">Tier 5 (Lowest 25%)</option>
           <option value="0,1">Tier 1 &amp; 2 (Top 25%)</option>
           <option value="0,1,2">Tier 1&ndash;3 (Top 50%)</option>
         </select>
