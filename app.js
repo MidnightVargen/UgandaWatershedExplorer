@@ -353,6 +353,9 @@ $("btnPa13_100").onclick = function(){
 ["fTourism", "fInstCap"].forEach(function(id){ $(id).onchange = function(){ window._fit = true; update(); }; });
 ["colorBy", "fillOpacity", "fTier"].forEach(function(id){ $(id).onchange = update; });
 $("fSearch").oninput = function(){ window._fit = true; update(); };
+["ovDistricts", "ovPa13", "ovWmz", "ovBasins", "ovLabels"].forEach(function(id){
+  if($(id)) $(id).onchange = function(){ syncOverlaysAndLabels(); update(); };
+});
 
 $("resetBtn").onclick = function(){
   $("fMinWsArea").value = "";
@@ -367,6 +370,9 @@ $("resetBtn").onclick = function(){
   $("fInstCap").value = "all";
   $("fTier").value = "all";
   $("fSearch").value = "";
+  ["ovDistricts", "ovPa13", "ovWmz", "ovBasins"].forEach(function(id){ if($(id)) $(id).checked = false; });
+  if($("ovLabels")) $("ovLabels").checked = true;
+  syncOverlaysAndLabels();
   window._fit = true;
   update();
 };
@@ -540,6 +546,7 @@ function legendHtml(mode, maxS){
     Object.keys(INST_COL).forEach(function(k){ h += '<div><i style="background:' + INST_COL[k] + '"></i>' + k + '</div>'; });
   }
   $("legend").innerHTML = h;
+  appendOverlayLegend();
 }
 
 // ---------- popups with clickable pillar drill-down ----------
@@ -619,6 +626,163 @@ map.on("popupopen", function(ev){
     };
   }
 });
+
+
+// ---------- hollow polygon overlay layers & map labels ----------
+var OV = window.OVERLAY_GEO || {};
+var ovLayers = {
+  districtsInstCap: L.layerGroup().addTo(map),
+  pa13:             L.layerGroup().addTo(map),
+  wmz:              L.layerGroup().addTo(map),
+  basins:           L.layerGroup().addTo(map)
+};
+var ovLabelLayer = L.layerGroup().addTo(map);
+
+var OV_STYLES = {
+  districtsInstCap: {
+    color: "#6A1B9A",
+    weight: 2.4,
+    opacity: 0.95,
+    fill: true,
+    fillColor: "#6A1B9A",
+    fillOpacity: 0.04,
+    dashArray: null,
+    labelClass: "ov-map-label ov-lbl-dist"
+  },
+  pa13: {
+    color: "#00838F",
+    weight: 2.2,
+    opacity: 0.95,
+    fill: true,
+    fillColor: "#00838F",
+    fillOpacity: 0.06,
+    dashArray: null,
+    labelClass: "ov-map-label ov-lbl-pa"
+  },
+  wmz: {
+    color: "#1565C0",
+    weight: 2.6,
+    opacity: 0.92,
+    fill: false,
+    fillOpacity: 0,
+    dashArray: "6,4",
+    labelClass: "ov-map-label ov-lbl-wmz"
+  },
+  basins: {
+    color: "#B45309",
+    weight: 1.8,
+    opacity: 0.9,
+    fill: false,
+    fillOpacity: 0,
+    dashArray: "3,4",
+    labelClass: "ov-map-label ov-lbl-basin"
+  }
+};
+
+function buildOverlayPopHtml(props){
+  var lines = ['<div class="pop" style="min-width:210px"><h3>' + (props.name || "Boundary") + '</h3>',
+    '<div class="pop-loc">' + (props.kind || "Overlay") + '</div>'];
+  if(props.desig) lines.push('<div style="font-size:11.5px;margin:2px 0">Designation: <b>' + props.desig + '</b></div>');
+  if(props.area_km2 != null) lines.push('<div style="font-size:11.5px;margin:2px 0">GIS Area: <b>' + Number(props.area_km2).toLocaleString() + ' km²</b></div>');
+  if(props.tier) lines.push('<div style="font-size:11.5px;margin:2px 0">LGMSD Capacity: <b>' + props.tier + '</b>' + (props.caps != null ? ' (CAPS: ' + props.caps + ')' : '') + '</div>');
+  if(props.region) lines.push('<div style="font-size:11.5px;margin:2px 0">Region: <b>' + props.region + '</b></div>');
+  if(props.wmz && props.kind === "Basin") lines.push('<div style="font-size:11.5px;margin:2px 0">WMZ: <b>' + props.wmz + '</b></div>');
+  lines.push('</div>');
+  return lines.join("");
+}
+
+function initOverlayLayers(){
+  Object.keys(OV_STYLES).forEach(function(key){
+    var fc = OV[key];
+    var grp = ovLayers[key];
+    var st = OV_STYLES[key];
+    if(!fc || !fc.features || !grp) return;
+    grp.clearLayers();
+    fc.features.forEach(function(feat){
+      var props = feat.properties || {};
+      var lyr = L.geoJSON(feat, {
+        renderer: polyRenderer,
+        style: {
+          color: st.color,
+          weight: st.weight,
+          opacity: st.opacity,
+          fill: st.fill,
+          fillColor: st.fillColor,
+          fillOpacity: st.fillOpacity,
+          dashArray: st.dashArray
+        }
+      });
+      lyr.eachLayer(function(sub){
+        sub.on("click", function(ev){
+          L.DomEvent.stopPropagation(ev);
+          if(measuring){ addMeasurePt(ev.latlng); return; }
+          L.popup({ maxWidth: 320 }).setLatLng(ev.latlng).setContent(buildOverlayPopHtml(props)).openOn(map);
+        });
+      });
+      lyr.addTo(grp);
+    });
+  });
+}
+
+function syncOverlaysAndLabels(){
+  var checks = [
+    ["ovDistricts", "districtsInstCap"],
+    ["ovPa13",      "pa13"],
+    ["ovWmz",       "wmz"],
+    ["ovBasins",    "basins"]
+  ];
+  var activeKeys = [];
+  checks.forEach(function(pair){
+    var cb = $(pair[0]), key = pair[1], grp = ovLayers[key];
+    var on = !!(cb && cb.checked);
+    if(on){
+      if(!map.hasLayer(grp)) map.addLayer(grp);
+      activeKeys.push(key);
+    } else if(map.hasLayer(grp)){
+      map.removeLayer(grp);
+    }
+  });
+
+  ovLabelLayer.clearLayers();
+  var showLbl = $("ovLabels") ? $("ovLabels").checked : true;
+  if(showLbl && activeKeys.length > 0){
+    activeKeys.forEach(function(key){
+      var fc = OV[key];
+      var st = OV_STYLES[key];
+      if(!fc || !fc.features) return;
+      fc.features.forEach(function(feat){
+        var props = feat.properties || {};
+        if(!props.name || props.lat == null || props.lng == null) return;
+        var tip = L.tooltip({
+          permanent: true,
+          direction: "center",
+          className: st.labelClass,
+          interactive: false
+        }).setLatLng([props.lat, props.lng]).setContent(props.name);
+        ovLabelLayer.addLayer(tip);
+      });
+    });
+    if(!map.hasLayer(ovLabelLayer)) map.addLayer(ovLabelLayer);
+  }
+}
+
+function appendOverlayLegend(){
+  var leg = $("legend");
+  if(!leg) return;
+  var activeOv = [];
+  if($("ovDistricts") && $("ovDistricts").checked) activeOv.push(["#6A1B9A", "Districts (Inst. Cap.)"]);
+  if($("ovPa13")      && $("ovPa13").checked)      activeOv.push(["#00838F", "13 Protected Areas (PA13)"]);
+  if($("ovWmz")       && $("ovWmz").checked)       activeOv.push(["#1565C0", "Water Management Zones"]);
+  if($("ovBasins")    && $("ovBasins").checked)    activeOv.push(["#B45309", "Basins"]);
+  if(activeOv.length > 0){
+    var oh = '<div style="margin-top:6px;padding-top:5px;border-top:1px solid #e2e8f0"><b>Overlay boundaries</b>';
+    activeOv.forEach(function(item){
+      oh += '<div><span class="leg-ov-line" style="border-color:' + item[0] + '"></span>' + item[1] + '</div>';
+    });
+    oh += '</div>';
+    leg.innerHTML = leg.innerHTML + oh;
+  }
+}
 
 // ---------- main update loop ----------
 function update(){
@@ -705,6 +869,97 @@ function update(){
     map.fitBounds(bounds.pad(0.08));
     window._fit = false;
   }
+}
+
+// ---------- Helper: compute aggregate SLM metrics for a subset of watersheds ----------
+function computeSlmAggregates(subset){
+  var n = subset.length;
+  var totWsAreaHa = 0;
+  var totSlmAreaHa = 0;
+  var totSlmPixels = 0;
+  var totPop = 0;
+
+  subset.forEach(function(w){
+    if(typeof w.area_ha === "number" && isFinite(w.area_ha)) totWsAreaHa += w.area_ha;
+    var slmHa = (typeof w.SLM01_AreaHa === "number" && isFinite(w.SLM01_AreaHa)) ? w.SLM01_AreaHa : ((typeof w.slm_ha === "number" && isFinite(w.slm_ha)) ? w.slm_ha : 0);
+    totSlmAreaHa += slmHa;
+    if(typeof w.SLM01_Pixels === "number" && isFinite(w.SLM01_Pixels)) totSlmPixels += w.SLM01_Pixels;
+    if(typeof w.pop_tot === "number" && isFinite(w.pop_tot)) totPop += w.pop_tot;
+  });
+
+  var sums = {}, counts = {}, means = {}, wAreaWeighted = {}, slmAreaWeighted = {};
+  SLM_META.forEach(function(sm){
+    var k = sm.key;
+    var s = 0, c = 0, wNum = 0, wDen = 0, slmNum = 0, slmDen = 0;
+    subset.forEach(function(w){
+      var v = w[k];
+      if(typeof v === "number" && isFinite(v)){
+        s += v;
+        c++;
+        var aHa = (typeof w.area_ha === "number" && isFinite(w.area_ha) && w.area_ha > 0) ? w.area_ha : 0;
+        var sHa = (typeof w.SLM01_AreaHa === "number" && isFinite(w.SLM01_AreaHa) && w.SLM01_AreaHa > 0)
+          ? w.SLM01_AreaHa
+          : ((typeof w.slm_ha === "number" && isFinite(w.slm_ha) && w.slm_ha > 0) ? w.slm_ha : 0);
+        if(aHa > 0){ wNum += v * aHa; wDen += aHa; }
+        if(sHa > 0){ slmNum += v * sHa; slmDen += sHa; }
+      }
+    });
+    sums[k] = s;
+    counts[k] = c;
+    means[k] = c > 0 ? (s / c) : null;
+    wAreaWeighted[k] = wDen > 0 ? (wNum / wDen) : null;
+    slmAreaWeighted[k] = slmDen > 0 ? (slmNum / slmDen) : null;
+  });
+
+  // Compute true domain-level aggregates for derived/rate/pct variables
+  var aggVal = {};
+  var aggMethod = {};
+  SLM_META.forEach(function(sm){
+    var k = sm.key;
+    if(k === "SLM01_Pixels" || k === "SLM01_AreaHa" || k.indexOf("_Total_") >= 0){
+      aggVal[k] = sums[k];
+      aggMethod[k] = "Sum of totals across hydrosheds";
+    } else if(k === "SLM01_Share_Watershed"){
+      aggVal[k] = totWsAreaHa > 0 ? (totSlmAreaHa / totWsAreaHa) : means[k];
+      aggMethod[k] = "Total SLM area / Total hydroshed area";
+    } else if(k.indexOf("_Benefit_per_SLM_ha_") >= 0){
+      var prefix = k.split("_Benefit_per_SLM_ha_")[0];
+      var totBenefitKey = prefix === "c_storage_bas"
+        ? "c_storage_bas_Gain_Total_v03tov04_SLM01"
+        : prefix + "_Avoided_Total_v03tov04_SLM01";
+      aggVal[k] = (totSlmAreaHa > 0 && sums[totBenefitKey] != null)
+        ? (sums[totBenefitKey] / totSlmAreaHa)
+        : slmAreaWeighted[k];
+      aggMethod[k] = "Total benefit / Total SLM intervention area (ha)";
+    } else if(k.indexOf("_PctChg_Total_") >= 0){
+      var pref = k.split("_PctChg_Total_")[0];
+      var scenTot = sums[pref + "_Total_v04_SLM01"];
+      var chgTot  = sums[pref + "_Chg_Total_v03tov04_SLM01"];
+      var baseTot = (scenTot != null && chgTot != null) ? (scenTot - chgTot) : 0;
+      aggVal[k] = baseTot !== 0 ? ((chgTot / baseTot) * 100) : means[k];
+      aggMethod[k] = "Aggregate total change / Aggregate baseline total (%)";
+    } else if(k.indexOf("_per_ha_") >= 0){
+      aggVal[k] = wAreaWeighted[k] != null ? wAreaWeighted[k] : means[k];
+      aggMethod[k] = "Watershed-area-weighted average (per ha)";
+    } else {
+      aggVal[k] = sums[k];
+      aggMethod[k] = "Sum across hydrosheds";
+    }
+  });
+
+  return {
+    count: n,
+    totWsAreaHa: totWsAreaHa,
+    totSlmAreaHa: totSlmAreaHa,
+    totSlmPixels: totSlmPixels,
+    totPop: totPop,
+    slmShareOfWs: totWsAreaHa > 0 ? (totSlmAreaHa / totWsAreaHa) : 0,
+    sums: sums,
+    counts: counts,
+    means: means,
+    aggVal: aggVal,
+    aggMethod: aggMethod
+  };
 }
 
 // ---------- Styled Excel (.xlsx) export with hidden DB variable names row ----------
@@ -843,7 +1098,209 @@ function buildWorkbookExport(){
     }
   }
 
-  // Build second sheet: Scoring & Filter Summary
+  // ---------- Build Sheet 2: SLM Aggregate Benefits (First 200 Hydrosheds) ----------
+  var top200 = shown.slice(0, 200);
+  var agg200 = computeSlmAggregates(top200);
+  var aggAll = computeSlmAggregates(shown);
+
+  var slmAoa = [
+    ["Uganda Watershed Prioritization — Aggregate SLM Benefits & Area Summary (First 200 Ranked Hydrosheds)"],
+    ["Generated", new Date().toISOString(), "Hydrosheds in Top-200 Subset", agg200.count, "Total Filtered Hydrosheds", aggAll.count],
+    [],
+    ["1. Total Hydroshed Area & SLM Intervention Footprint (First 200 Hydrosheds)"],
+    ["Metric", "Database Field", "Unit", "First 200 Hydrosheds", "All Filtered Hydrosheds (" + aggAll.count + ")", "Share of All Filtered (%)"],
+    [
+      "Number of ranked hydrosheds included",
+      "Lev12_ID (count)",
+      "count",
+      agg200.count,
+      aggAll.count,
+      aggAll.count > 0 ? Number(((agg200.count / aggAll.count) * 100).toFixed(2)) : 0
+    ],
+    [
+      "Total area of hydrosheds (ha)",
+      "Watershed_AreaHa",
+      "ha",
+      Number(agg200.totWsAreaHa.toFixed(2)),
+      Number(aggAll.totWsAreaHa.toFixed(2)),
+      aggAll.totWsAreaHa > 0 ? Number(((agg200.totWsAreaHa / aggAll.totWsAreaHa) * 100).toFixed(2)) : 0
+    ],
+    [
+      "Total area of hydrosheds (km²)",
+      "Watershed_AreaHa / 100",
+      "km²",
+      Number((agg200.totWsAreaHa / 100).toFixed(2)),
+      Number((aggAll.totWsAreaHa / 100).toFixed(2)),
+      aggAll.totWsAreaHa > 0 ? Number(((agg200.totWsAreaHa / aggAll.totWsAreaHa) * 100).toFixed(2)) : 0
+    ],
+    [
+      "Total SLM intervention area (ha)",
+      "SLM01_AreaHa",
+      "ha",
+      Number(agg200.totSlmAreaHa.toFixed(2)),
+      Number(aggAll.totSlmAreaHa.toFixed(2)),
+      aggAll.totSlmAreaHa > 0 ? Number(((agg200.totSlmAreaHa / aggAll.totSlmAreaHa) * 100).toFixed(2)) : 0
+    ],
+    [
+      "Total SLM intervention area (km²)",
+      "SLM01_AreaHa / 100",
+      "km²",
+      Number((agg200.totSlmAreaHa / 100).toFixed(2)),
+      Number((aggAll.totSlmAreaHa / 100).toFixed(2)),
+      aggAll.totSlmAreaHa > 0 ? Number(((agg200.totSlmAreaHa / aggAll.totSlmAreaHa) * 100).toFixed(2)) : 0
+    ],
+    [
+      "Total SLM targeted area pixels (count)",
+      "SLM01_Pixels",
+      "pixels",
+      Math.round(agg200.totSlmPixels),
+      Math.round(aggAll.totSlmPixels),
+      aggAll.totSlmPixels > 0 ? Number(((agg200.totSlmPixels / aggAll.totSlmPixels) * 100).toFixed(2)) : 0
+    ],
+    [
+      "Aggregate SLM share of total hydroshed area (0–1)",
+      "SLM01_Share_Watershed",
+      "ratio (0–1)",
+      Number(agg200.slmShareOfWs.toFixed(4)),
+      Number(aggAll.slmShareOfWs.toFixed(4)),
+      ""
+    ],
+    [
+      "Aggregate SLM share of total hydroshed area (%)",
+      "SLM01_Share_Watershed * 100",
+      "%",
+      Number((agg200.slmShareOfWs * 100).toFixed(2)),
+      Number((aggAll.slmShareOfWs * 100).toFixed(2)),
+      ""
+    ],
+    [
+      "Total population in hydrosheds, 2024",
+      "Pop_Total",
+      "persons",
+      Math.round(agg200.totPop),
+      Math.round(aggAll.totPop),
+      aggAll.totPop > 0 ? Number(((agg200.totPop / aggAll.totPop) * 100).toFixed(2)) : 0
+    ],
+    [],
+    ["2. Headline Aggregate SLM Ecosystem Service Benefits (First 200 Hydrosheds)"],
+    [
+      "Ecosystem Service Benefit",
+      "Total Benefit Variable",
+      "Unit",
+      "Total Benefit (First 200 Hydrosheds)",
+      "Benefit per ha of SLM (First 200)",
+      "Benefit per ha of Hydroshed (First 200)",
+      "Aggregate % Change from Baseline (First 200)",
+      "Total Benefit (All Filtered Hydrosheds)"
+    ],
+    [
+      "Avoided Sediment Export",
+      "sed_export_Avoided_Total_v03tov04_SLM01",
+      "t/yr",
+      Number((agg200.sums["sed_export_Avoided_Total_v03tov04_SLM01"] || 0).toFixed(2)),
+      Number((agg200.aggVal["sed_export_Benefit_per_SLM_ha_v03tov04_SLM01"] || 0).toFixed(4)),
+      Number((agg200.aggVal["sed_export_Avoided_per_ha_v03tov04_SLM01"] || 0).toFixed(4)),
+      Number((agg200.aggVal["sed_export_PctChg_Total_v03tov04_SLM01"] || 0).toFixed(2)),
+      Number((aggAll.sums["sed_export_Avoided_Total_v03tov04_SLM01"] || 0).toFixed(2))
+    ],
+    [
+      "Avoided Nitrogen Export",
+      "n_total_export_Avoided_Total_v03tov04_SLM01",
+      "kg/yr",
+      Number((agg200.sums["n_total_export_Avoided_Total_v03tov04_SLM01"] || 0).toFixed(2)),
+      Number((agg200.aggVal["n_total_export_Benefit_per_SLM_ha_v03tov04_SLM01"] || 0).toFixed(4)),
+      Number((agg200.aggVal["n_total_export_Avoided_per_ha_v03tov04_SLM01"] || 0).toFixed(4)),
+      Number((agg200.aggVal["n_total_export_PctChg_Total_v03tov04_SLM01"] || 0).toFixed(2)),
+      Number((aggAll.sums["n_total_export_Avoided_Total_v03tov04_SLM01"] || 0).toFixed(2))
+    ],
+    [
+      "Avoided Phosphorus Export",
+      "p_surface_export_Avoided_Total_v03tov04_SLM01",
+      "kg/yr",
+      Number((agg200.sums["p_surface_export_Avoided_Total_v03tov04_SLM01"] || 0).toFixed(2)),
+      Number((agg200.aggVal["p_surface_export_Benefit_per_SLM_ha_v03tov04_SLM01"] || 0).toFixed(4)),
+      Number((agg200.aggVal["p_surface_export_Avoided_per_ha_v03tov04_SLM01"] || 0).toFixed(4)),
+      Number((agg200.aggVal["p_surface_export_PctChg_Total_v03tov04_SLM01"] || 0).toFixed(2)),
+      Number((aggAll.sums["p_surface_export_Avoided_Total_v03tov04_SLM01"] || 0).toFixed(2))
+    ],
+    [
+      "Carbon Storage Gain",
+      "c_storage_bas_Gain_Total_v03tov04_SLM01",
+      "t C",
+      Number((agg200.sums["c_storage_bas_Gain_Total_v03tov04_SLM01"] || 0).toFixed(2)),
+      Number((agg200.aggVal["c_storage_bas_Benefit_per_SLM_ha_v03tov04_SLM01"] || 0).toFixed(4)),
+      Number((agg200.aggVal["c_storage_bas_Gain_per_ha_v03tov04_SLM01"] || 0).toFixed(4)),
+      Number((agg200.aggVal["c_storage_bas_PctChg_Total_v03tov04_SLM01"] || 0).toFixed(2)),
+      Number((aggAll.sums["c_storage_bas_Gain_Total_v03tov04_SLM01"] || 0).toFixed(2))
+    ],
+    [
+      "CO₂e Sequestration Gain",
+      "c_storage_bas_CO2e_Gain_Total_v03tov04_SLM01",
+      "tCO₂e",
+      Number((agg200.sums["c_storage_bas_CO2e_Gain_Total_v03tov04_SLM01"] || 0).toFixed(2)),
+      agg200.totSlmAreaHa > 0 ? Number(((agg200.sums["c_storage_bas_CO2e_Gain_Total_v03tov04_SLM01"] || 0) / agg200.totSlmAreaHa).toFixed(4)) : 0,
+      agg200.totWsAreaHa > 0 ? Number(((agg200.sums["c_storage_bas_CO2e_Gain_Total_v03tov04_SLM01"] || 0) / agg200.totWsAreaHa).toFixed(4)) : 0,
+      Number((agg200.aggVal["c_storage_bas_PctChg_Total_v03tov04_SLM01"] || 0).toFixed(2)),
+      Number((aggAll.sums["c_storage_bas_CO2e_Gain_Total_v03tov04_SLM01"] || 0).toFixed(2))
+    ],
+    [],
+    ["3. All SLM Variables — Aggregate Values Across First 200 Ranked Hydrosheds"],
+    [
+      "SLM Variable Label",
+      "Database Variable Name",
+      "Primary Aggregation Method",
+      "Aggregate Value (First 200 Hydrosheds)",
+      "Sum Across First 200 Hydrosheds",
+      "Mean Across First 200 Hydrosheds",
+      "Valid Hydroshed Count (Top 200)",
+      "Aggregate Value (All Filtered Hydrosheds)"
+    ]
+  ];
+
+  // Add hydroshed area and SLM intervention area at the top of the all-variables table as well
+  slmAoa.push([
+    "Total area of hydrosheds (ha)",
+    "Watershed_AreaHa",
+    "Sum of totals across hydrosheds",
+    Number(agg200.totWsAreaHa.toFixed(2)),
+    Number(agg200.totWsAreaHa.toFixed(2)),
+    agg200.count > 0 ? Number((agg200.totWsAreaHa / agg200.count).toFixed(2)) : 0,
+    agg200.count,
+    Number(aggAll.totWsAreaHa.toFixed(2))
+  ]);
+
+  SLM_META.forEach(function(sm){
+    var k = sm.key;
+    var dec = k === "SLM01_Pixels" ? 0 : (k.indexOf("_Total_") >= 0 || k === "SLM01_AreaHa" || k.indexOf("PctChg") >= 0 ? 2 : 4);
+    var agg200V = agg200.aggVal[k] != null ? Number(agg200.aggVal[k].toFixed(dec)) : "";
+    var sum200V = agg200.sums[k] != null ? Number(agg200.sums[k].toFixed(dec)) : "";
+    var mean200V = agg200.means[k] != null ? Number(agg200.means[k].toFixed(4)) : "";
+    var aggAllV = aggAll.aggVal[k] != null ? Number(aggAll.aggVal[k].toFixed(dec)) : "";
+    slmAoa.push([
+      sm.label,
+      k,
+      agg200.aggMethod[k],
+      agg200V,
+      sum200V,
+      mean200V,
+      agg200.counts[k] || 0,
+      aggAllV
+    ]);
+  });
+
+  var wsSlm = XLSX.utils.aoa_to_sheet(slmAoa);
+  wsSlm["!cols"] = [
+    { wch: 46 },
+    { wch: 46 },
+    { wch: 40 },
+    { wch: 30 },
+    { wch: 28 },
+    { wch: 28 },
+    { wch: 26 },
+    { wch: 30 }
+  ];
+
+  // ---------- Build Sheet 3: Scoring & Filter Summary ----------
   var activeFilterDesc = [
     "Min watershed area (ha): " + ($("fMinWsArea").value || "None"),
     "Min SLM intervention area (ha): " + ($("fMinSlmArea").value || "None"),
@@ -889,6 +1346,7 @@ function buildWorkbookExport(){
 
   var wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Ranked_Watersheds");
+  XLSX.utils.book_append_sheet(wb, wsSlm, "SLM_Benefits_Top200");
   XLSX.utils.book_append_sheet(wb, wsSum, "Model_Summary");
   return wb;
 }
@@ -904,6 +1362,8 @@ $("xlsxBtn").onclick = function(){
 
 // Boot
 initPolygons();
+initOverlayLayers();
+syncOverlaysAndLabels();
 buildWeights();
 buildVars();
 window._fit = true;

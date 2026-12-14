@@ -24,7 +24,7 @@
 <main>
   <aside id="sidebar">
     <div class="tabs">
-      <button class="tab active" data-tab="filters">Filters</button>
+      <button class="tab active" data-tab="filters">Filters &amp; Layers</button>
       <button class="tab" data-tab="weights">Pillar weights</button>
       <button class="tab" data-tab="vars">Variables</button>
     </div>
@@ -75,6 +75,34 @@
           <option value="No Data">No Data (unrated)</option>
         </select>
       </label>
+
+      <div class="fsec-title">Overlay Layers (Hollow Polygons)</div>
+      <div class="overlay-list">
+        <label class="ov-item">
+          <input type="checkbox" id="ovDistricts">
+          <span class="ov-swatch" style="border-color:#6A1B9A;background:rgba(106,27,154,0.06)"></span>
+          <span>Districts with institutional assessments (13)</span>
+        </label>
+        <label class="ov-item">
+          <input type="checkbox" id="ovPa13">
+          <span class="ov-swatch" style="border-color:#00838F;background:rgba(0,131,143,0.06)"></span>
+          <span>13 Protected area polygons (PA13)</span>
+        </label>
+        <label class="ov-item">
+          <input type="checkbox" id="ovWmz">
+          <span class="ov-swatch" style="border-color:#1565C0;background:rgba(21,101,192,0.05)"></span>
+          <span>Water management zones (4 WMZs)</span>
+        </label>
+        <label class="ov-item">
+          <input type="checkbox" id="ovBasins">
+          <span class="ov-swatch" style="border-color:#B45309;background:rgba(180,83,9,0.05)"></span>
+          <span>Basins (9 basins)</span>
+        </label>
+        <label class="ov-item ov-lbl-toggle">
+          <input type="checkbox" id="ovLabels" checked>
+          <span>Show map labels on selected overlays</span>
+        </label>
+      </div>
 
       <div class="fsec-title">Search</div>
       <label>Search watershed ID / catchment / district
@@ -151,6 +179,7 @@
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="data/data.js"></script>
 <script src="data/watersheds.js"></script>
+<script src="data/overlays.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
