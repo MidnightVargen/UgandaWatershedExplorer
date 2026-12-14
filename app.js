@@ -38,6 +38,7 @@ var INST_COL = {
 var $ = function(id){ return document.getElementById(id); };
 var DEF = JSON.parse(JSON.stringify(M));
 var state = JSON.parse(JSON.stringify(M));
+var tourFilterBands = { 0: false, 25: false, 50: false, 100: false };
 
 // Lookup watershed record by Lev12_ID
 var wById = {};
@@ -226,11 +227,16 @@ function ensureVarCtrls(){
 }
 
 function renderTourismButtons(){
-  var tBtns = state.vars.map(function(v, vi){
-    if(v.pillar !== "Tourism") return "";
-    var lbl = v.short || v.name;
-    return '<button type="button" class="tbuf-btn' + (v.include ? ' on' : '') + '" data-vi="' + vi + '" title="Toggle ' + v.name + ' (' + v.key + ')">' +
-      (v.include ? '&#10003; ' : '') + lbl + '</button>';
+  var bandDefs = [
+    { band: 0,   lbl: "Intersects (0 km)", title: "Filter to hydrosheds intersecting the 13 visited protected areas (0 km)" },
+    { band: 25,  lbl: ">0 to 25 km",       title: "Filter to hydrosheds >0 to 25 km from the 13 visited protected areas" },
+    { band: 50,  lbl: ">25\u201350 km",    title: "Filter to hydrosheds >25 to 50 km from the 13 visited protected areas" },
+    { band: 100, lbl: ">50\u2013100 km",   title: "Filter to hydrosheds >50 to 100 km from the 13 visited protected areas" }
+  ];
+  var tBtns = bandDefs.map(function(b){
+    var on = !!tourFilterBands[b.band];
+    return '<button type="button" class="tbuf-btn' + (on ? ' on' : '') + '" data-band="' + b.band + '" title="' + b.title + '">' +
+      (on ? '&#10003; ' : '') + b.lbl + '</button>';
   }).join("");
   if($("filterTourBtnGrid")){
     $("filterTourBtnGrid").innerHTML = tBtns;
@@ -238,10 +244,10 @@ function renderTourismButtons(){
   syncNoTourismBtn();
   document.querySelectorAll(".tbuf-btn").forEach(function(btn){
     btn.onclick = function(){
-      var vi = +btn.dataset.vi;
-      state.vars[vi].include = !state.vars[vi].include;
+      var b = +btn.dataset.band;
+      tourFilterBands[b] = !tourFilterBands[b];
       renderTourismButtons();
-      buildVars();
+      window._fit = true;
       update();
     };
   });
@@ -296,7 +302,6 @@ function buildVars(){
     b.onclick = function(){
       var p = b.dataset.pillar;
       state.vars.forEach(function(v){ if(v.pillar === p) v.include = false; });
-      if(p === "Tourism") buildWeights();
       buildVars(); update();
     };
   });
@@ -304,7 +309,6 @@ function buildVars(){
     b.onclick = function(){
       var p = b.dataset.pillar;
       state.vars.forEach(function(v, idx){ if(v.pillar === p) state.vars[idx] = JSON.parse(JSON.stringify(DEF.vars[idx])); });
-      if(p === "Tourism") buildWeights();
       buildVars(); update();
     };
   });
@@ -313,7 +317,6 @@ function buildVars(){
       var idx = +e.dataset.i;
       state.vars[idx].include = e.checked;
       e.parentNode.classList.toggle("off", !e.checked);
-      if(state.vars[idx].pillar === "Tourism") buildWeights();
       update();
     };
   });
@@ -332,8 +335,7 @@ document.querySelectorAll(".tab").forEach(function(t){
 });
 
 function isNoTourismActive(){
-  var tVars = state.vars.filter(function(v){ return v.pillar === "Tourism"; });
-  return tVars.length > 0 && tVars.every(function(v){ return !v.include; });
+  return !tourFilterBands[0] && !tourFilterBands[25] && !tourFilterBands[50] && !tourFilterBands[100];
 }
 
 function syncNoTourismBtn(){
@@ -351,12 +353,9 @@ $("fWmz").onchange = function(){ syncHierarchy(); window._fit = true; update(); 
 $("fBasin").onchange = function(){ syncHierarchy(); window._fit = true; update(); };
 $("fCatchment").onchange = function(){ window._fit = true; update(); };
 $("btnNoTourism").onclick = function(){
-  state.vars.forEach(function(v){
-    if(v.pillar === "Tourism") v.include = false;
-  });
+  tourFilterBands = { 0: false, 25: false, 50: false, 100: false };
   renderTourismButtons();
-  buildVars();
-  syncNoTourismBtn();
+  window._fit = true;
   update();
 };
 $("fInstCap").onchange = function(){ window._fit = true; update(); };
@@ -373,7 +372,8 @@ $("resetBtn").onclick = function(){
   syncHierarchy();
   $("fBasin").value = "all";
   $("fCatchment").value = "all";
-  syncNoTourismBtn();
+  tourFilterBands = { 0: false, 25: false, 50: false, 100: false };
+  renderTourismButtons();
   $("fInstCap").value = "all";
   $("fTier").value = "all";
   $("fSearch").value = "";
@@ -414,6 +414,9 @@ function filtered(){
     if(wmz !== "all" && w.wmz !== wmz) return false;
     if(basin !== "all" && w.basin !== basin) return false;
     if(cat !== "all" && w.catchment !== cat) return false;
+    if(!isNoTourismActive()){
+      if(!tourFilterBands[w.pa_band]) return false;
+    }
     if(ic !== "all"){
       if(ic === "rated" && w.InstCap_v01 === "No Data") return false;
       if(ic !== "rated" && w.InstCap_v01 !== ic) return false;
