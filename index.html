@@ -33,7 +33,7 @@
       <div class="fsec-title">Area Thresholds</div>
       <div class="area-filter-grid">
         <label>Min watershed area (ha)
-          <input type="number" id="fMinWsArea" min="0" step="100" placeholder="e.g. 5000">
+          <input type="number" id="fMinWsArea" min="0" step="100" value="500" placeholder="e.g. 500">
         </label>
         <label>Min SLM intervention area (ha)
           <input type="number" id="fMinSlmArea" min="0" step="50" placeholder="e.g. 500">
@@ -50,8 +50,24 @@
       <label>Catchment
         <select id="fCatchment"></select>
       </label>
+      <div class="overlay-list">
+        <label class="ov-item">
+          <input type="checkbox" id="ovWmz">
+          <span class="ov-swatch" style="border-color:#1565C0;background:rgba(21,101,192,0.05)"></span>
+          <span>Water management zones (4 WMZs)</span>
+        </label>
+        <label class="ov-item">
+          <input type="checkbox" id="ovBasins">
+          <span class="ov-swatch" style="border-color:#B45309;background:rgba(180,83,9,0.05)"></span>
+          <span>Basins (9 basins)</span>
+        </label>
+      </div>
 
-      <div class="fsec-title">Tourism &amp; Governance</div>
+      <div class="fsec-title">Tourism</div>
+      <div class="tour-toggles tour-filter-box">
+        <span class="tour-toggles-lbl">Include PA13 distance variables in score:</span>
+        <div id="filterTourBtnGrid" class="tour-btn-grid"></div>
+      </div>
       <button type="button" id="btnPa13_100" class="filter-toggle-btn" aria-pressed="false" title="Limit to hydrosheds within 100 km of the 13 UWA-visited protected areas (PA13_100km = 1)">
         Within 100 km of PA13 (13 visited PAs)
       </button>
@@ -65,6 +81,15 @@
           <option value="outside">Outside 100 km</option>
         </select>
       </label>
+      <div class="overlay-list">
+        <label class="ov-item">
+          <input type="checkbox" id="ovPa13">
+          <span class="ov-swatch" style="border-color:#00838F;background:rgba(0,131,143,0.06)"></span>
+          <span>13 Protected area polygons (PA13)</span>
+        </label>
+      </div>
+
+      <div class="fsec-title">Governance</div>
       <label>Local Government capacity (LGMSD 2025)
         <select id="fInstCap">
           <option value="all">(All watersheds)</option>
@@ -75,29 +100,16 @@
           <option value="No Data">No Data (unrated)</option>
         </select>
       </label>
-
-      <div class="fsec-title">Overlay Layers (Hollow Polygons)</div>
       <div class="overlay-list">
         <label class="ov-item">
           <input type="checkbox" id="ovDistricts">
           <span class="ov-swatch" style="border-color:#6A1B9A;background:rgba(106,27,154,0.06)"></span>
           <span>Districts with institutional assessments (13)</span>
         </label>
-        <label class="ov-item">
-          <input type="checkbox" id="ovPa13">
-          <span class="ov-swatch" style="border-color:#00838F;background:rgba(0,131,143,0.06)"></span>
-          <span>13 Protected area polygons (PA13)</span>
-        </label>
-        <label class="ov-item">
-          <input type="checkbox" id="ovWmz">
-          <span class="ov-swatch" style="border-color:#1565C0;background:rgba(21,101,192,0.05)"></span>
-          <span>Water management zones (4 WMZs)</span>
-        </label>
-        <label class="ov-item">
-          <input type="checkbox" id="ovBasins">
-          <span class="ov-swatch" style="border-color:#B45309;background:rgba(180,83,9,0.05)"></span>
-          <span>Basins (9 basins)</span>
-        </label>
+      </div>
+
+      <div class="fsec-title">Overlay Labels</div>
+      <div class="overlay-list">
         <label class="ov-item ov-lbl-toggle">
           <input type="checkbox" id="ovLabels" checked>
           <span>Show map labels on selected overlays</span>
@@ -109,7 +121,7 @@
         <input type="text" id="fSearch" placeholder="e.g. 1420, Mpologoma, Wakiso">
       </label>
       <button id="resetBtn" class="btn">Reset filters</button>
-      <p class="note">Percentile scores (<code>PERCENTRANK.INC</code>) are recalculated dynamically across watersheds passing active filters. Tourism proximity uses the 13 UWA-visited protected areas (Ducenne, Nov 2026). Open-water lake polygons (<code>LAKE = 1</code>) are excluded from the 2,003-watershed IPT domain.</p>
+      <p class="note">Percentile scores (<code>PERCENTRANK.INC</code>) are recalculated dynamically across watersheds passing active filters. Default minimum watershed area is <b>500 ha</b>. Open-water lake polygons (<code>LAKE = 1</code>) are excluded from the 2,003-watershed IPT domain.</p>
     </section>
 
     <section id="tab-weights" class="panel">
@@ -148,12 +160,12 @@
       <label>Filter tier
         <select id="fTier">
           <option value="all">(All tiers)</option>
-          <option value="0">Tier 1 (Top 5%)</option>
-          <option value="1">Tier 2 (Top 15%)</option>
-          <option value="2">Tier 3 (Top 30%)</option>
-          <option value="3">Tier 4 (Lower ranked)</option>
-          <option value="0,1">Tier 1 &amp; 2 (Top 15%)</option>
-          <option value="0,1,2">Tier 1&ndash;3 (Top 30%)</option>
+          <option value="0">Tier 1 (Top 10%)</option>
+          <option value="1">Tier 2 (Top 10&ndash;25%)</option>
+          <option value="2">Tier 3 (25&ndash;50%)</option>
+          <option value="3">Tier 4 (Lowest 50%)</option>
+          <option value="0,1">Tier 1 &amp; 2 (Top 25%)</option>
+          <option value="0,1,2">Tier 1&ndash;3 (Top 50%)</option>
         </select>
       </label>
     </div>

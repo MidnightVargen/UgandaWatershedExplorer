@@ -9,10 +9,10 @@ var PCOL = {
   "Supplemental Context":    "#EF6C00"
 };
 var TIERS = [
-  ["Tier 1 (Top 5%)",        "#1b5e20"],
-  ["Tier 2 (Top 15%)",       "#66bb6a"],
-  ["Tier 3 (Top 30%)",       "#fdd835"],
-  ["Tier 4 (Lower ranked)",  "#b0bec5"]
+  ["Tier 1 (Top 10%)",       "#1b5e20"],
+  ["Tier 2 (Top 10\u201325%)",  "#a5d6a7"],
+  ["Tier 3 (25\u201350%)",       "#fdd835"],
+  ["Tier 4 (Lowest 50%)",    "#ffcc80"]
 ];
 var WMZ_COL = {
   "Albert WMZ":     "#1e88e5",
@@ -225,26 +225,33 @@ function ensureVarCtrls(){
   vl.parentNode.insertBefore(bar, vl);
 }
 
+function renderTourismButtons(){
+  var tBtns = state.vars.map(function(v, vi){
+    if(v.pillar !== "Tourism") return "";
+    var lbl = v.short || v.name;
+    return '<button type="button" class="tbuf-btn' + (v.include ? ' on' : '') + '" data-vi="' + vi + '" title="Toggle ' + v.name + ' (' + v.key + ')">' +
+      (v.include ? '&#10003; ' : '') + lbl + '</button>';
+  }).join("");
+  if($("filterTourBtnGrid")){
+    $("filterTourBtnGrid").innerHTML = tBtns;
+  }
+  document.querySelectorAll(".tbuf-btn").forEach(function(btn){
+    btn.onclick = function(){
+      var vi = +btn.dataset.vi;
+      state.vars[vi].include = !state.vars[vi].include;
+      renderTourismButtons();
+      buildVars();
+      update();
+    };
+  });
+}
+
 function buildWeights(){
   $("pillarList").innerHTML = state.pillars.map(function(p, i){
-    var extra = "";
-    if(p.name === "Tourism"){
-      var tBtns = state.vars.map(function(v, vi){
-        if(v.pillar !== "Tourism") return "";
-        var lbl = v.short || v.name;
-        return '<button type="button" class="tbuf-btn' + (v.include ? ' on' : '') + '" data-vi="' + vi + '" title="Toggle ' + v.name + ' (' + v.key + ')">' +
-          (v.include ? '&#10003; ' : '') + lbl + '</button>';
-      }).join("");
-      extra = '<div class="tour-toggles">' +
-        '<span class="tour-toggles-lbl">Include PA13 distance variables:</span>' +
-        '<div class="tour-btn-grid">' + tBtns + '</div>' +
-      '</div>';
-    }
     return '<div class="prow" style="border-left-color:' + PCOL[p.name] + '">' +
       '<div class="ph"><span>' + p.name + '</span><span id="pw' + i + '">' + p.weight.toFixed(2) + '</span></div>' +
       '<input type="range" min="0" max="1" step="0.05" value="' + p.weight + '" data-i="' + i + '" class="pslider">' +
       '<small id="pe' + i + '"></small>' +
-      extra +
     '</div>';
   }).join("");
 
@@ -255,16 +262,7 @@ function buildWeights(){
       update();
     };
   });
-
-  document.querySelectorAll(".tbuf-btn").forEach(function(btn){
-    btn.onclick = function(){
-      var vi = +btn.dataset.vi;
-      state.vars[vi].include = !state.vars[vi].include;
-      buildWeights();
-      buildVars();
-      update();
-    };
-  });
+  renderTourismButtons();
 }
 
 function buildVars(){
@@ -358,7 +356,7 @@ $("fSearch").oninput = function(){ window._fit = true; update(); };
 });
 
 $("resetBtn").onclick = function(){
-  $("fMinWsArea").value = "";
+  $("fMinWsArea").value = "500";
   $("fMinSlmArea").value = "";
   onlyWithin100km = false;
   syncPa13Btn();
@@ -489,9 +487,9 @@ function score(items){
   var n = items.length;
   items.forEach(function(w){
     if(!(w._score > 0)){ w._tier = 3; return; }
-    w._tier = w._rank <= Math.max(1, Math.round(n * 0.05)) ? 0
-            : w._rank <= Math.max(2, Math.round(n * 0.15)) ? 1
-            : w._rank <= Math.max(3, Math.round(n * 0.30)) ? 2 : 3;
+    w._tier = w._rank <= Math.max(1, Math.round(n * 0.10)) ? 0
+            : w._rank <= Math.max(2, Math.round(n * 0.25)) ? 1
+            : w._rank <= Math.max(3, Math.round(n * 0.50)) ? 2 : 3;
   });
   return { ord: ord, act: act };
 }
@@ -853,7 +851,7 @@ function update(){
       '<td><b>#' + w.id + '</b><br><small style="color:#52606d">' + subLbl + '</small></td>' +
       '<td>' + wmzShort + '</td>' +
       '<td>' + w._score.toFixed(3) + '</td>' +
-      '<td><span class="tier" style="background:' + t[1] + (w._tier === 2 ? ';color:#333' : '') + '">T' + (w._tier + 1) + '</span></td>' +
+      '<td><span class="tier" style="background:' + t[1] + (w._tier >= 1 ? ';color:#1e293b' : '') + '">T' + (w._tier + 1) + '</span></td>' +
     '</tr>';
   }).join("");
   document.querySelector("#rankTable tbody").innerHTML = rows;
