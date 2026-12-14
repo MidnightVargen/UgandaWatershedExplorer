@@ -1411,8 +1411,8 @@ function buildWorkbookExport(){
   });
   sumRowHeights[curR++] = { hpt: 15.5 };
 
-  // Section 4: SLM Summary Statistics — Top 100 / 200 / 500 Ranked Hydrosheds & All Hydrosheds
-  setSumSectionBar(curR++, "SLM Summary Statistics \u2014 Top 100 / 200 / 500 Ranked Hydrosheds & All Hydrosheds");
+  // Section 4: SLM Summary Statistics — Top 100 / 200 / 500 Ranked Hydrosheds & Total Hydrosheds (non-filtered)
+  setSumSectionBar(curR++, "SLM Summary Statistics — Top 100 / 200 / 500 Ranked Hydrosheds & Total Hydrosheds (non-filtered)");
   var slmHdrRow1 = curR + 1; // 1-indexed Excel row for Top N numeric headers
   wsSum[XLSX.utils.encode_cell({ r: curR, c: 0 })] = makeCell("Metric", {
     sz: 12, bold: true, color: NAVY_DARK, fill: HDR_FILL, h: "left", v: "center", wrap: true,
@@ -1430,14 +1430,15 @@ function buildWorkbookExport(){
       bTop: "thin", bBottom: "medium", bBottomColor: NAVY_DARK
     });
   });
-  wsSum[XLSX.utils.encode_cell({ r: curR, c: 5 })] = makeCell("All Hydrosheds", {
+  wsSum[XLSX.utils.encode_cell({ r: curR, c: 5 })] = makeCell("Total Hydrosheds (non-filtered)", {
     sz: 12, bold: true, color: NAVY_DARK, fill: HDR_FILL, h: "right", v: "center", wrap: true,
     bTop: "thin", bBottom: "medium", bBottomColor: NAVY_DARK, bRight: "thin", bLeft: "thin"
   });
   sumRowHeights[curR++] = { hpt: 22 };
 
-  // Compute unfiltered domain totals across all W (n = 2,003 non-filtered terrestrial hydrosheds)
+  // Compute non-filtered domain totals across all W (n = 2,003 non-filtered terrestrial hydrosheds)
   var allTotCount   = W.length;
+  var shownCount    = shown.length;
   var allTotWsArea  = 0;
   var allTotSlmArea = 0;
   var allChgN       = 0;
@@ -1465,37 +1466,42 @@ function buildWorkbookExport(){
   var gainCCol= dbToColLetter["c_storage_bas_Gain_Total_v03tov04_SLM01"];
   var gainCo2Col = dbToColLetter["c_storage_bas_CO2e_Gain_Total_v03tov04_SLM01"];
 
+  var rCountRow = curR + 1;
   var rWsArea = curR + 2;
   var rSlmArea = curR + 3;
 
+  function topNFormulaOrNA(colL, expr){
+    return 'IF(COUNTIFS(Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')<' + colL + '$' + slmHdrRow1 + ',"N/A",' + expr + ')';
+  }
+
   var slmMetricRows = [
     { label: "Hydrosheds included", unit: "count", nf: "#,##0",
-      fn: function(colL){ return 'COUNTIFS(Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'; },
+      fn: function(colL){ return topNFormulaOrNA(colL, 'COUNTIFS(Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'); },
       allVal: allTotCount },
     { label: "Total watershed area", unit: "ha", nf: "#,##0",
-      fn: function(colL){ return 'SUMIFS(Ranked_Watersheds!$' + areaCol + ':$' + areaCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'; },
+      fn: function(colL){ return topNFormulaOrNA(colL, 'SUMIFS(Ranked_Watersheds!$' + areaCol + ':$' + areaCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'); },
       allVal: Math.round(allTotWsArea) },
     { label: "Total SLM intervention area", unit: "ha", nf: "#,##0",
-      fn: function(colL){ return 'SUMIFS(Ranked_Watersheds!$' + slmACol + ':$' + slmACol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'; },
+      fn: function(colL){ return topNFormulaOrNA(colL, 'SUMIFS(Ranked_Watersheds!$' + slmACol + ':$' + slmACol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'); },
       allVal: Math.round(allTotSlmArea) },
     { label: "SLM share of watershed area", unit: "% of area", nf: "0.0%",
-      fn: function(colL){ return 'IF(' + colL + rWsArea + '=0,"",' + colL + rSlmArea + '/' + colL + rWsArea + ')'; },
+      fn: function(colL){ return 'IF(OR(' + colL + rCountRow + '="N/A",' + colL + rWsArea + '="N/A",' + colL + rWsArea + '=0),"N/A",' + colL + rSlmArea + '/' + colL + rWsArea + ')'; },
       allFormula: 'IF(F' + rWsArea + '=0,"",F' + rSlmArea + '/F' + rWsArea + ')',
       allVal: allTotWsArea > 0 ? (allTotSlmArea / allTotWsArea) : 0 },
     { label: "Change in total nitrogen export", unit: "kg/yr", nf: "#,##0;(#,##0);0",
-      fn: function(colL){ return 'SUMIFS(Ranked_Watersheds!$' + chgNCol + ':$' + chgNCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'; },
+      fn: function(colL){ return topNFormulaOrNA(colL, 'SUMIFS(Ranked_Watersheds!$' + chgNCol + ':$' + chgNCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'); },
       allVal: Math.round(allChgN) },
     { label: "Change in total phosphorus export", unit: "kg/yr", nf: "#,##0;(#,##0);0",
-      fn: function(colL){ return 'SUMIFS(Ranked_Watersheds!$' + chgPCol + ':$' + chgPCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'; },
+      fn: function(colL){ return topNFormulaOrNA(colL, 'SUMIFS(Ranked_Watersheds!$' + chgPCol + ':$' + chgPCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'); },
       allVal: Math.round(allChgP) },
     { label: "Change in total sediment export", unit: "t/yr", nf: "#,##0;(#,##0);0",
-      fn: function(colL){ return 'SUMIFS(Ranked_Watersheds!$' + chgSCol + ':$' + chgSCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'; },
+      fn: function(colL){ return topNFormulaOrNA(colL, 'SUMIFS(Ranked_Watersheds!$' + chgSCol + ':$' + chgSCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'); },
       allVal: Math.round(allChgSed) },
     { label: "Total carbon stock gain", unit: "t C", nf: "#,##0;(#,##0);0",
-      fn: function(colL){ return 'SUMIFS(Ranked_Watersheds!$' + gainCCol + ':$' + gainCCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'; },
+      fn: function(colL){ return topNFormulaOrNA(colL, 'SUMIFS(Ranked_Watersheds!$' + gainCCol + ':$' + gainCCol + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'); },
       allVal: Math.round(allGainC) },
-    { label: "Total CO\u2082e sequestration gain", unit: "tCO\u2082e", nf: "#,##0;(#,##0);0",
-      fn: function(colL){ return 'SUMIFS(Ranked_Watersheds!$' + gainCo2Col + ':$' + gainCo2Col + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'; },
+    { label: "Total CO₂e sequestration gain", unit: "tCO₂e", nf: "#,##0;(#,##0);0",
+      fn: function(colL){ return topNFormulaOrNA(colL, 'SUMIFS(Ranked_Watersheds!$' + gainCo2Col + ':$' + gainCo2Col + ',Ranked_Watersheds!$' + rankCol + ':$' + rankCol + ',"<="&' + colL + '$' + slmHdrRow1 + ')'); },
       allVal: Math.round(allGainCo2) }
   ];
 
@@ -1508,13 +1514,22 @@ function buildWorkbookExport(){
     wsSum[XLSX.utils.encode_cell({ r: curR, c: 1 })] = makeCell(mRow.unit, {
       sz: 12, color: TEXT_DARK, fill: bg, h: "left", v: "center", bRight: "thin", bBottom: isLast ? "thin" : null
     });
+    var topThresholds = [100, 200, 500];
     ["C", "D", "E"].forEach(function(colL, idxN){
       var ci = 2 + idxN;
-      wsSum[XLSX.utils.encode_cell({ r: curR, c: ci })] = makeCell(0, {
-        sz: 12, color: TEXT_DARK, fill: bg, h: "right", v: "center",
-        f: mRow.fn(colL), z: mRow.nf,
-        bBottom: isLast ? "thin" : null
-      });
+      var isBelowThreshold = shownCount < topThresholds[idxN];
+      if(isBelowThreshold){
+        wsSum[XLSX.utils.encode_cell({ r: curR, c: ci })] = makeCell("N/A", {
+          sz: 12, italic: true, color: TEXT_MUTED, fill: bg, h: "right", v: "center",
+          bBottom: isLast ? "thin" : null
+        });
+      } else {
+        wsSum[XLSX.utils.encode_cell({ r: curR, c: ci })] = makeCell(0, {
+          sz: 12, color: TEXT_DARK, fill: bg, h: "right", v: "center",
+          f: mRow.fn(colL), z: mRow.nf,
+          bBottom: isLast ? "thin" : null
+        });
+      }
     });
     var allOpts = {
       sz: 12, bold: (idx === 0), color: TEXT_DARK, fill: bg, h: "right", v: "center",
@@ -1526,7 +1541,7 @@ function buildWorkbookExport(){
   });
 
   wsSum[XLSX.utils.encode_cell({ r: curR, c: 0 })] = makeCell(
-    "Top 100 / 200 / 500 cumulate across Priority ranks 1\u2013N (Ranked_Watersheds, filtered); All Hydrosheds covers all " + allTotCount.toLocaleString() + " non-filtered terrestrial hydrosheds. Change = SLM scenario minus baseline (negative values are reductions). Edit Top-N headers in row " + slmHdrRow1 + " to recalculate.",
+    "Top 100 / 200 / 500 cumulate across Priority ranks 1–N (Ranked_Watersheds, filtered) and show N/A when filtered hydrosheds are fewer than N; Total Hydrosheds (non-filtered) reflects all " + allTotCount.toLocaleString() + " non-filtered terrestrial hydrosheds. Change = SLM scenario minus baseline (negative values are reductions). Edit Top-N headers in row " + slmHdrRow1 + " to recalculate.",
     { sz: 9, italic: true, color: TEXT_NOTE, h: "left", v: "center" }
   );
   sumRowHeights[curR++] = { hpt: 15.5 };
