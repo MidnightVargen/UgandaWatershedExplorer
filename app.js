@@ -1449,6 +1449,20 @@ function buildWorkbookExport(){
   return wb;
 }
 
+$("xlsxBtn").onclick = function(){
+  if(typeof XLSX === "undefined"){
+    alert("Excel export library could not load. Please check your internet connection and reload.");
+    return;
+  }
+  try {
+    var wb = buildWorkbookExport();
+    XLSX.writeFile(wb, "uganda_watershed_prioritization.xlsx");
+  } catch (err) {
+    console.error("Excel export error:", err);
+    alert("Error generating Excel file: " + (err && err.message ? err.message : err));
+  }
+};
+
 // Boot
 initPolygons();
 initOverlayLayers();
