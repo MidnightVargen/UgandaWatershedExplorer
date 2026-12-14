@@ -4,6 +4,7 @@ var M = window.MODEL, W = window.WATERSHEDS, GEO = window.WATERSHED_GEO;
 
 var PCOL = {
   "Ecosystem Services":      "#1565C0",
+  "Tourism":                 "#00838F",
   "Government Institutions": "#6A1B9A",
   "Supplemental Context":    "#EF6C00"
 };
@@ -41,14 +42,9 @@ var state = JSON.parse(JSON.stringify(M));
 var wById = {};
 W.forEach(function(w){ wById[w.id] = w; });
 
-// ---------- map ----------
+// ---------- map (OpenStreetMap default; key-free basemaps) ----------
 var map = L.map("map", { preferCanvas: true }).setView([1.35, 32.4], 7);
 var baseMaps = {
-  "Carto Light": L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-    maxZoom: 19,
-    subdomains: "abcd",
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>'
-  }),
   "OpenStreetMap": L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -56,9 +52,13 @@ var baseMaps = {
   "Satellite": L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
     maxZoom: 18,
     attribution: "Tiles &copy; Esri"
+  }),
+  "Topographic": L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 18,
+    attribution: "Tiles &copy; Esri"
   })
 };
-baseMaps["Carto Light"].addTo(map);
+baseMaps["OpenStreetMap"].addTo(map);
 L.control.layers(baseMaps, null, { position: "topleft" }).addTo(map);
 L.control.scale({ metric: true, imperial: false, position: "bottomright" }).addTo(map);
 
@@ -218,21 +218,49 @@ function ensureVarCtrls(){
   var rst = document.createElement("button");
   rst.type = "button"; rst.id = "resetVarsBtn"; rst.textContent = "Reset to defaults";
   rst.style.cssText = "flex:1;padding:6px 10px;border:1px solid #2d6a4f;border-radius:4px;background:#2d6a4f;color:#fff;font:600 12px/1.2 system-ui,sans-serif;cursor:pointer;";
-  clr.onclick = function(){ state.vars.forEach(function(v){ v.include = false; }); buildVars(); update(); };
-  rst.onclick = function(){ state.vars = JSON.parse(JSON.stringify(DEF.vars)); buildVars(); update(); };
+  clr.onclick = function(){ state.vars.forEach(function(v){ v.include = false; }); buildWeights(); buildVars(); update(); };
+  rst.onclick = function(){ state.vars = JSON.parse(JSON.stringify(DEF.vars)); buildWeights(); buildVars(); update(); };
   bar.appendChild(clr); bar.appendChild(rst);
   vl.parentNode.insertBefore(bar, vl);
 }
 
 function buildWeights(){
   $("pillarList").innerHTML = state.pillars.map(function(p, i){
-    return '<div class="prow" style="border-left-color:' + PCOL[p.name] + '"><div class="ph"><span>' + p.name + '</span><span id="pw' + i + '">' + p.weight.toFixed(2) + '</span></div>' +
-      '<input type="range" min="0" max="1" step="0.05" value="' + p.weight + '" data-i="' + i + '" class="pslider"><small id="pe' + i + '"></small></div>';
+    var extra = "";
+    if(p.name === "Tourism"){
+      var tBtns = state.vars.map(function(v, vi){
+        if(v.pillar !== "Tourism") return "";
+        var lbl = v.short || v.name;
+        return '<button type="button" class="tbuf-btn' + (v.include ? ' on' : '') + '" data-vi="' + vi + '" title="Toggle ' + v.name + ' (' + v.key + ')">' +
+          (v.include ? '&#10003; ' : '') + lbl + '</button>';
+      }).join("");
+      extra = '<div class="tour-toggles">' +
+        '<span class="tour-toggles-lbl">Include PA13 distance buffers:</span>' +
+        '<div class="tour-btn-grid">' + tBtns + '</div>' +
+      '</div>';
+    }
+    return '<div class="prow" style="border-left-color:' + PCOL[p.name] + '">' +
+      '<div class="ph"><span>' + p.name + '</span><span id="pw' + i + '">' + p.weight.toFixed(2) + '</span></div>' +
+      '<input type="range" min="0" max="1" step="0.05" value="' + p.weight + '" data-i="' + i + '" class="pslider">' +
+      '<small id="pe' + i + '"></small>' +
+      extra +
+    '</div>';
   }).join("");
+
   document.querySelectorAll(".pslider").forEach(function(el){
     el.oninput = function(){
       state.pillars[+el.dataset.i].weight = +el.value;
       $("pw" + el.dataset.i).textContent = (+el.value).toFixed(2);
+      update();
+    };
+  });
+
+  document.querySelectorAll(".tbuf-btn").forEach(function(btn){
+    btn.onclick = function(){
+      var vi = +btn.dataset.vi;
+      state.vars[vi].include = !state.vars[vi].include;
+      buildWeights();
+      buildVars();
       update();
     };
   });
@@ -263,9 +291,31 @@ function buildVars(){
     });
   });
   $("varList").innerHTML = h;
-  document.querySelectorAll(".vp-clear").forEach(function(b){ b.onclick = function(){ var p = b.dataset.pillar; state.vars.forEach(function(v){ if(v.pillar === p) v.include = false; }); buildVars(); update(); }; });
-  document.querySelectorAll(".vp-reset").forEach(function(b){ b.onclick = function(){ var p = b.dataset.pillar; state.vars.forEach(function(v, idx){ if(v.pillar === p) state.vars[idx] = JSON.parse(JSON.stringify(DEF.vars[idx])); }); buildVars(); update(); }; });
-  document.querySelectorAll(".vinc").forEach(function(e){ e.onchange = function(){ state.vars[+e.dataset.i].include = e.checked; e.parentNode.classList.toggle("off", !e.checked); update(); }; });
+  document.querySelectorAll(".vp-clear").forEach(function(b){
+    b.onclick = function(){
+      var p = b.dataset.pillar;
+      state.vars.forEach(function(v){ if(v.pillar === p) v.include = false; });
+      if(p === "Tourism") buildWeights();
+      buildVars(); update();
+    };
+  });
+  document.querySelectorAll(".vp-reset").forEach(function(b){
+    b.onclick = function(){
+      var p = b.dataset.pillar;
+      state.vars.forEach(function(v, idx){ if(v.pillar === p) state.vars[idx] = JSON.parse(JSON.stringify(DEF.vars[idx])); });
+      if(p === "Tourism") buildWeights();
+      buildVars(); update();
+    };
+  });
+  document.querySelectorAll(".vinc").forEach(function(e){
+    e.onchange = function(){
+      var idx = +e.dataset.i;
+      state.vars[idx].include = e.checked;
+      e.parentNode.classList.toggle("off", !e.checked);
+      if(state.vars[idx].pillar === "Tourism") buildWeights();
+      update();
+    };
+  });
   document.querySelectorAll(".vdir").forEach(function(e){ styleDir(e); e.onchange = function(){ state.vars[+e.dataset.i].dir = e.value; styleDir(e); update(); }; });
   document.querySelectorAll(".vw").forEach(function(e){ e.oninput = function(){ state.vars[+e.dataset.i].weight = Math.max(0, +e.value || 0); update(); }; });
 }
@@ -285,25 +335,7 @@ $("fWmz").onchange = function(){ syncHierarchy(); window._fit = true; update(); 
 $("fBasin").onchange = function(){ syncHierarchy(); window._fit = true; update(); };
 $("fCatchment").onchange = function(){ window._fit = true; update(); };
 ["fTourism", "fInstCap"].forEach(function(id){ $(id).onchange = function(){ window._fit = true; update(); }; });
-$("fNoLake").onchange = function(){ update(); };
 ["colorBy", "fillOpacity", "fTier"].forEach(function(id){ $(id).onchange = update; });
-
-var sliderCfg = [
-  ["fWet",    "vWet",    "%"],
-  ["fDegWet", "vDegWet", "%"],
-  ["fPop",    "vPop",    "num"],
-  ["fFarm",   "vFarm",   "%"],
-  ["fForest", "vForest", "%"],
-  ["fBush",   "vBush",   "%"],
-  ["fGrass",  "vGrass",  "%"],
-  ["fPaMax",  "vPaMax",  "%"]
-];
-sliderCfg.forEach(function(c){
-  $(c[0]).oninput = function(){
-    $(c[1]).textContent = c[2] === "%" ? this.value + "%" : (+this.value).toFixed(1);
-    update();
-  };
-});
 $("fSearch").oninput = function(){ window._fit = true; update(); };
 
 $("resetBtn").onclick = function(){
@@ -313,18 +345,20 @@ $("resetBtn").onclick = function(){
   $("fCatchment").value = "all";
   $("fTourism").value = "all";
   $("fInstCap").value = "all";
-  $("fNoLake").checked = false;
   $("fTier").value = "all";
   $("fSearch").value = "";
-  sliderCfg.forEach(function(c){
-    var defVal = c[0] === "fPaMax" ? 100 : 0;
-    $(c[0]).value = defVal;
-    $(c[1]).textContent = c[2] === "%" ? defVal + "%" : defVal.toFixed(1);
-  });
   window._fit = true;
   update();
 };
-$("resetW").onclick = function(){ state.pillars = JSON.parse(JSON.stringify(DEF.pillars)); buildWeights(); update(); };
+$("resetW").onclick = function(){
+  state.pillars = JSON.parse(JSON.stringify(DEF.pillars));
+  state.vars.forEach(function(v, idx){
+    if(v.pillar === "Tourism") state.vars[idx] = JSON.parse(JSON.stringify(DEF.vars[idx]));
+  });
+  buildWeights();
+  buildVars();
+  update();
+};
 
 // ---------- filtering ----------
 function filtered(){
@@ -333,22 +367,12 @@ function filtered(){
   var cat   = $("fCatchment").value;
   var tour  = $("fTourism").value;
   var ic    = $("fInstCap").value;
-  var noLk  = $("fNoLake").checked;
-  var mWet  = +$("fWet").value / 100;
-  var mDeg  = +$("fDegWet").value / 100;
-  var mPop  = +$("fPop").value;
-  var mFarm = +$("fFarm").value / 100;
-  var mFor  = +$("fForest").value / 100;
-  var mBush = +$("fBush").value / 100;
-  var mGrs  = +$("fGrass").value / 100;
-  var xPa   = +$("fPaMax").value / 100;
   var q     = $("fSearch").value.trim().toLowerCase();
 
   return W.filter(function(w){
     if(wmz !== "all" && w.wmz !== wmz) return false;
     if(basin !== "all" && w.basin !== basin) return false;
     if(cat !== "all" && w.catchment !== cat) return false;
-    if(noLk && w.lake === 1) return false;
     if(tour !== "all"){
       if(tour === "0" && w.PA13_000km !== 1) return false;
       if(tour === "25" && w.PA13_025km !== 1) return false;
@@ -360,14 +384,6 @@ function filtered(){
       if(ic === "rated" && w.InstCap_v01 === "No Data") return false;
       if(ic !== "rated" && w.InstCap_v01 !== ic) return false;
     }
-    if(mWet > 0 && (w.Wetland_Share_Watershed == null || w.Wetland_Share_Watershed < mWet)) return false;
-    if(mDeg > 0 && (w.Degraded_Wetland_Share_TotalWetland == null || w.Degraded_Wetland_Share_TotalWetland < mDeg)) return false;
-    if(mPop > 0 && (w.Pop_per_ha == null || w.Pop_per_ha < mPop)) return false;
-    if(mFarm > 0 && (w.Farmed_Share_Watershed == null || w.Farmed_Share_Watershed < mFarm)) return false;
-    if(mFor > 0 && (w.Forest_Share_Watershed == null || w.Forest_Share_Watershed < mFor)) return false;
-    if(mBush > 0 && (w.BushWoodland_Share_Watershed == null || w.BushWoodland_Share_Watershed < mBush)) return false;
-    if(mGrs > 0 && (w.Grassland_Share_Watershed == null || w.Grassland_Share_Watershed < mGrs)) return false;
-    if(xPa < 1 && (w.pa_share != null && w.pa_share > xPa)) return false;
     if(q){
       var hay = (w.id + " " + w.hybas + " " + (w.catchment || "") + " " + (w.basin || "") + " " + (w.wmz || "") + " " + (w.dname2024 || "")).toLowerCase();
       if(hay.indexOf(q) < 0) return false;
@@ -449,6 +465,7 @@ function score(items){
 // ---------- formatting & colours ----------
 function fmtVal(val, fmt, w){
   if(fmt === "tier") return w.InstCap_v01 || "No Data";
+  if(fmt === "bin")  return val === 1 ? "Yes (1)" : "No (0)";
   if(val == null || val === "") return "&mdash;";
   if(fmt === "pct1") return (val * 100).toFixed(1) + "%";
   if(fmt === "int")  return Math.round(val).toLocaleString();
@@ -516,8 +533,8 @@ function popupHtml(w){
   var slmTxt  = w.slm_ha != null ? w.slm_ha.toLocaleString(undefined, { maximumFractionDigits: 0 }) + " ha" : "n/a";
   var popTxt  = w.pop_tot != null ? w.pop_tot.toLocaleString() : "n/a";
 
-  return '<div class="pop" data-id="' + w.id + '" style="position:relative;min-height:230px;min-width:295px;">' +
-    '<h3>Watershed #' + w.id + (w.lake ? ' <span class="badge-pill">Lake</span>' : '') + '</h3>' +
+  return '<div class="pop" data-id="' + w.id + '" style="position:relative;min-height:245px;min-width:295px;">' +
+    '<h3>Watershed #' + w.id + '</h3>' +
     '<div class="pop-loc">' + loc + '</div>' +
     '<p style="margin:5px 0"><b>Rank ' + w._rank + '</b> of ' + _n.toLocaleString() + ' &middot; Score <b>' + w._score.toFixed(3) + '</b> &middot; ' + TIERS[w._tier][0] + '</p>' +
     '<table>' + rows + '</table>' +

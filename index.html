@@ -12,7 +12,7 @@
 <header>
   <div>
     <h1>Uganda Watershed Prioritization</h1>
-    <p>Multi-criteria scoring of 2,057 Level 12 sub-watersheds (InVEST v03/v04_SLM01, LGMSD PA 2025 &amp; Tourism PA13) &mdash; filter, re-weight and map priorities</p>
+    <p>Multi-criteria scoring of 2,003 terrestrial Level 12 sub-watersheds (InVEST v03/v04_SLM01, LGMSD PA 2025 &amp; Tourism PA13) &mdash; filter, re-weight and map priorities</p>
   </div>
   <div class="kpis">
     <div><span id="kpiN">0</span><small>watersheds shown</small></div>
@@ -55,7 +55,7 @@
       <label>Local Government capacity (LGMSD 2025)
         <select id="fInstCap">
           <option value="all">(All watersheds)</option>
-          <option value="rated">Assessed candidate LGs only (n = 206)</option>
+          <option value="rated">Assessed candidate LGs only (n = 199)</option>
           <option value="Highly Satisfactory">Highly Satisfactory</option>
           <option value="Moderately Satisfactory">Moderately Satisfactory</option>
           <option value="Below CAPS">Below CAPS</option>
@@ -63,50 +63,19 @@
         </select>
       </label>
 
-      <label class="chkline">
-        <input type="checkbox" id="fNoLake"> Exclude open-water lake polygons (LAKE = 1)
-      </label>
-
-      <div class="fsec-title">Supplemental Context Filters</div>
-      <div class="slider-grid">
-        <label>Min wetland share of watershed: <b id="vWet">0%</b>
-          <input type="range" id="fWet" min="0" max="100" step="5" value="0">
-        </label>
-        <label>Min degraded share of wetlands: <b id="vDegWet">0%</b>
-          <input type="range" id="fDegWet" min="0" max="100" step="5" value="0">
-        </label>
-        <label>Min population density (pers/ha): <b id="vPop">0.0</b>
-          <input type="range" id="fPop" min="0" max="15" step="0.5" value="0">
-        </label>
-        <label>Min farmed land share: <b id="vFarm">0%</b>
-          <input type="range" id="fFarm" min="0" max="100" step="5" value="0">
-        </label>
-        <label>Min forest share: <b id="vForest">0%</b>
-          <input type="range" id="fForest" min="0" max="100" step="5" value="0">
-        </label>
-        <label>Min bush / woodland share: <b id="vBush">0%</b>
-          <input type="range" id="fBush" min="0" max="100" step="5" value="0">
-        </label>
-        <label>Min grassland share: <b id="vGrass">0%</b>
-          <input type="range" id="fGrass" min="0" max="100" step="5" value="0">
-        </label>
-        <label>Max protected area share: <b id="vPaMax">100%</b>
-          <input type="range" id="fPaMax" min="0" max="100" step="5" value="100">
-        </label>
-      </div>
-
-      <label style="margin-top:8px">Search watershed ID / catchment / district
+      <div class="fsec-title">Search</div>
+      <label>Search watershed ID / catchment / district
         <input type="text" id="fSearch" placeholder="e.g. 1420, Mpologoma, Wakiso">
       </label>
       <button id="resetBtn" class="btn">Reset filters</button>
-      <p class="note">Percentile scores (<code>PERCENTRANK.INC</code>) are recalculated dynamically across the watersheds that pass active filters. Tourism proximity uses the 13 UWA-visited protected areas (Ducenne, Nov 2026).</p>
+      <p class="note">Percentile scores (<code>PERCENTRANK.INC</code>) are recalculated dynamically across the watersheds that pass active filters. Tourism proximity uses the 13 UWA-visited protected areas (Ducenne, Nov 2026). Open-water lake polygons (<code>LAKE = 1</code>) are excluded from the 2,003-watershed IPT domain.</p>
     </section>
 
     <section id="tab-weights" class="panel">
       <p class="note">Set the relative importance of each pillar. Weights are automatically normalized across pillars that have at least one active variable.</p>
       <div id="pillarList"></div>
       <button id="resetW" class="btn">Reset to defaults</button>
-      <p class="note" style="margin-top:10px"><b>Missing values:</b> Following the IPT Excel convention, watersheds without data on an active variable (such as the 1,851 watersheds outside the 13 LGMSD candidate districts) score 0 on that variable. Set the Government Institutions weight to 0 or uncheck its variables when scoring nationally without LG bias.</p>
+      <p class="note" style="margin-top:10px"><b>Missing values:</b> Following the IPT Excel convention, watersheds without data on an active variable (such as the 1,804 watersheds outside the 13 LGMSD candidate districts) score 0 on that variable. Set the Government Institutions weight to 0 or uncheck its variables when scoring nationally without LG bias.</p>
     </section>
 
     <section id="tab-vars" class="panel">
@@ -164,7 +133,7 @@
     <div id="more" class="note"></div>
   </aside>
 </main>
-<footer>Data: Nationally masked WWF HydroBASINS Level 12 IPT domain (n = 2,057; Flag05 = 1), InVEST v03/v04_SLM01, WDPA 2025 / Ducenne (Nov 2026) Tourism PA13, LGMSD PA 2025 (PBIS II TWG Update, Dec 2026).</footer>
+<footer>Data: Nationally masked terrestrial WWF HydroBASINS Level 12 IPT domain (n = 2,003; Flag05 = 1), InVEST v03/v04_SLM01 (SDR, NDR, AWY, SWY, Carbon), WDPA 2025 / Ducenne (Nov 2026) Tourism PA13, LGMSD PA 2025 (PBIS II TWG Update, Dec 2026).</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="data/data.js"></script>
 <script src="data/watersheds.js"></script>
