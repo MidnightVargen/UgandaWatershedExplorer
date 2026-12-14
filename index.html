@@ -51,7 +51,7 @@
         </label>
       </div>
 
-      <div class="fsec-title">Hydrological Hierarchy</div>
+      <div class="fsec-title fsec-hydro">Hydrological Hierarchy</div>
       <label>Water Management Zone (WMZ)
         <select id="fWmz"></select>
       </label>
@@ -74,7 +74,7 @@
         </label>
       </div>
 
-      <div class="fsec-title">Tourism</div>
+      <div class="fsec-title fsec-tour">Tourism</div>
       <div class="tour-toggles tour-filter-box">
         <span class="tour-toggles-lbl">Filter hydrosheds by PA13 distance band:</span>
         <div id="filterTourBtnGrid" class="tour-btn-grid"></div>
@@ -90,17 +90,10 @@
         </label>
       </div>
 
-      <div class="fsec-title">Governance</div>
-      <label>Local Government capacity (LGMSD 2025)
-        <select id="fInstCap">
-          <option value="all">(All watersheds)</option>
-          <option value="rated">Assessed candidate LGs only (n = 199)</option>
-          <option value="Highly Satisfactory">Highly Satisfactory</option>
-          <option value="Moderately Satisfactory">Moderately Satisfactory</option>
-          <option value="Below CAPS">Below CAPS</option>
-          <option value="No Data">No Data (unrated)</option>
-        </select>
-      </label>
+      <div class="fsec-title fsec-gov">Governance</div>
+      <button type="button" id="btnEvalDistrict" class="filter-toggle-btn gov-filter-btn" aria-pressed="false" title="Filter to hydrosheds whose centroids fall within an assessed candidate district (InstCap_v01 != No Data)">
+        Hydrosheds (centroids) in an evaluated district
+      </button>
       <div class="overlay-list">
         <label class="ov-item">
           <input type="checkbox" id="ovDistricts">

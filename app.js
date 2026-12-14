@@ -39,6 +39,7 @@ var $ = function(id){ return document.getElementById(id); };
 var DEF = JSON.parse(JSON.stringify(M));
 var state = JSON.parse(JSON.stringify(M));
 var tourFilterBands = { 0: false, 25: false, 50: false, 100: false };
+var onlyEvalDistrict = false;
 
 // Lookup watershed record by Lev12_ID
 var wById = {};
@@ -242,6 +243,7 @@ function renderTourismButtons(){
     $("filterTourBtnGrid").innerHTML = tBtns;
   }
   syncNoTourismBtn();
+  syncEvalDistrictBtn();
   document.querySelectorAll(".tbuf-btn").forEach(function(btn){
     btn.onclick = function(){
       var b = +btn.dataset.band;
@@ -358,7 +360,18 @@ $("btnNoTourism").onclick = function(){
   window._fit = true;
   update();
 };
-$("fInstCap").onchange = function(){ window._fit = true; update(); };
+function syncEvalDistrictBtn(){
+  var btn = $("btnEvalDistrict");
+  if(!btn) return;
+  btn.classList.toggle("active", onlyEvalDistrict);
+  btn.setAttribute("aria-pressed", onlyEvalDistrict ? "true" : "false");
+}
+$("btnEvalDistrict").onclick = function(){
+  onlyEvalDistrict = !onlyEvalDistrict;
+  syncEvalDistrictBtn();
+  window._fit = true;
+  update();
+};
 ["colorBy", "fillOpacity", "fTier"].forEach(function(id){ $(id).onchange = update; });
 $("fSearch").oninput = function(){ window._fit = true; update(); };
 ["ovDistricts", "ovPa13", "ovWmz", "ovBasins", "ovLabels"].forEach(function(id){
@@ -374,7 +387,8 @@ $("resetBtn").onclick = function(){
   $("fCatchment").value = "all";
   tourFilterBands = { 0: false, 25: false, 50: false, 100: false };
   renderTourismButtons();
-  $("fInstCap").value = "all";
+  onlyEvalDistrict = false;
+  syncEvalDistrictBtn();
   $("fTier").value = "all";
   $("fSearch").value = "";
   ["ovDistricts", "ovPa13", "ovWmz"].forEach(function(id){ if($(id)) $(id).checked = false; });
@@ -405,7 +419,6 @@ function filtered(){
   var wmz   = $("fWmz").value;
   var basin = $("fBasin").value;
   var cat   = $("fCatchment").value;
-  var ic    = $("fInstCap").value;
   var q     = $("fSearch").value.trim().toLowerCase();
 
   return W.filter(function(w){
@@ -417,9 +430,8 @@ function filtered(){
     if(!isNoTourismActive()){
       if(!tourFilterBands[w.pa_band]) return false;
     }
-    if(ic !== "all"){
-      if(ic === "rated" && w.InstCap_v01 === "No Data") return false;
-      if(ic !== "rated" && w.InstCap_v01 !== ic) return false;
+    if(onlyEvalDistrict){
+      if(!w.InstCap_v01 || w.InstCap_v01 === "No Data") return false;
     }
     if(q){
       var hay = (w.id + " " + w.hybas + " " + (w.catchment || "") + " " + (w.basin || "") + " " + (w.wmz || "") + " " + (w.dname2024 || "")).toLowerCase();
@@ -850,7 +862,7 @@ function update(){
   if($("fBasin").value !== "all")        activeFilterCnt++;
   if($("fCatchment").value !== "all")    activeFilterCnt++;
   if(!isNoTourismActive())               activeFilterCnt++;
-  if($("fInstCap").value !== "all")      activeFilterCnt++;
+  if(onlyEvalDistrict)                   activeFilterCnt++;
   if($("fSearch").value.trim() !== "")   activeFilterCnt++;
   if($("fTier").value !== "all")         activeFilterCnt++;
 
@@ -1254,7 +1266,7 @@ function buildWorkbookExport(){
     ["WMZ",                           $("fWmz").value],
     ["Basin",                         $("fBasin").value],
     ["Catchment",                     $("fCatchment").value],
-    ["Institutional capacity filter", $("fInstCap").value],
+    ["Evaluated district filter",     onlyEvalDistrict ? "Hydrosheds (centroids) in an evaluated district" : "All hydrosheds"],
     ["Priority tier filter",          $("fTier").value],
     ["Search query",                  $("fSearch").value.trim() || "(none)"],
     ["Exported watersheds",           shown.length + " of " + W.length + " terrestrial domain"]
