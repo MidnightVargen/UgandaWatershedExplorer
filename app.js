@@ -10,10 +10,10 @@ var PCOL = {
 };
 var TIERS = [
   ["Tier 1 (Top 10%)",       "#1b5e20"],
-  ["Tier 2 (10\u201325%)",       "#a5d6a7"],
+  ["Tier 2 (10\u201325%)",       "#66bb6a"],
   ["Tier 3 (25\u201350%)",       "#fdd835"],
   ["Tier 4 (50\u201375%)",       "#ffcc80"],
-  ["Tier 5 (Lowest 25%)",    "#e65100"]
+  ["Tier 5 (Lowest 25%)",    "#ff8a65"]
 ];
 var WMZ_COL = {
   "Albert WMZ":     "#1e88e5",
@@ -203,7 +203,7 @@ function styleDir(el){
   var hi = el.value === "higher";
   el.style.setProperty("background-color", hi ? "#e8f5e9" : "#ffebee", "important");
   el.style.setProperty("color", hi ? "#1b5e20" : "#b71c1c", "important");
-  el.style.setProperty("border-color", hi ? "#a5d6a7" : "#ef9a9a", "important");
+  el.style.setProperty("border-color", hi ? "#66bb6a" : "#ef9a9a", "important");
 }
 
 function ensureVarCtrls(){
@@ -242,7 +242,6 @@ function renderTourismButtons(){
       state.vars[vi].include = !state.vars[vi].include;
       renderTourismButtons();
       buildVars();
-      window._fit = true;
       update();
     };
   });
@@ -406,9 +405,6 @@ function filtered(){
   var wmz   = $("fWmz").value;
   var basin = $("fBasin").value;
   var cat   = $("fCatchment").value;
-  var activeTourKeys = state.vars.filter(function(v){
-    return v.pillar === "Tourism" && v.include;
-  }).map(function(v){ return v.key; });
   var ic    = $("fInstCap").value;
   var q     = $("fSearch").value.trim().toLowerCase();
 
@@ -418,13 +414,6 @@ function filtered(){
     if(wmz !== "all" && w.wmz !== wmz) return false;
     if(basin !== "all" && w.basin !== basin) return false;
     if(cat !== "all" && w.catchment !== cat) return false;
-    if(activeTourKeys.length > 0){
-      var bandMap = { PA13_000km: 0, PA13_025km: 25, PA13_050km: 50, PA13_100km: 100 };
-      var matchesTour = activeTourKeys.some(function(k){
-        return bandMap[k] !== undefined ? (w.pa_band === bandMap[k]) : (w[k] === 1);
-      });
-      if(!matchesTour) return false;
-    }
     if(ic !== "all"){
       if(ic === "rated" && w.InstCap_v01 === "No Data") return false;
       if(ic !== "rated" && w.InstCap_v01 !== ic) return false;
@@ -844,10 +833,15 @@ function update(){
 
   legendHtml(mode, maxS);
 
-  // KPIs (including SLM impacts for current ranking)
-  var totAreaHa = 0, totSlmHa = 0, chgN = 0, chgP = 0, chgSed = 0, t1Cnt = 0;
+  // KPIs: overall shown counts + Top 100 ranked/filtered SLM impacts
+  var totAreaHa = 0, t1Cnt = 0;
   vis.forEach(function(w){
     if(typeof w.area_ha === "number" && isFinite(w.area_ha)) totAreaHa += w.area_ha;
+    if(w._tier === 0) t1Cnt++;
+  });
+  var top100Slm = shown.slice(0, 100);
+  var totSlmHa = 0, chgN = 0, chgP = 0, chgSed = 0;
+  top100Slm.forEach(function(w){
     var sHa = (typeof w.SLM01_AreaHa === "number" && isFinite(w.SLM01_AreaHa))
       ? w.SLM01_AreaHa
       : ((typeof w.slm_ha === "number" && isFinite(w.slm_ha)) ? w.slm_ha : 0);
@@ -861,7 +855,6 @@ function update(){
     if(typeof w.sed_export_Chg_Total_v03tov04_SLM01 === "number" && isFinite(w.sed_export_Chg_Total_v03tov04_SLM01)){
       chgSed += w.sed_export_Chg_Total_v03tov04_SLM01;
     }
-    if(w._tier === 0) t1Cnt++;
   });
   function fmtImpact(val){
     if(!isFinite(val) || Math.abs(val) < 0.05) return "0";
