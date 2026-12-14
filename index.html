@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Uganda Watershed Prioritization (IPT)</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=43">
 </head>
 <body>
 <header>
@@ -15,7 +15,7 @@
     <p>Multi-criteria scoring of 2,003 terrestrial Level 12 sub-watersheds</p>
   </div>
   <div class="hdr-center">
-    <div id="slmBubble" class="slm-bubble" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="slmModal" title="Click to view how SLM* targeting and projected impacts are modeled">
+    <div id="slmBubble" class="slm-bubble" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="slmModal" onclick="window.openSlmModal(event)" onkeydown="if(event.key==='Enter'||event.key===' '){window.openSlmModal(event)}" title="Click to view how SLM* targeting and projected impacts are modeled">
       <div class="slm-bubble-title">Projected Impacts of <span class="slm-hl">SLM*</span> on top 100 hydrosheds (current ranking &amp; filters)</div>
       <div class="slm-bubble-cards">
         <div><span id="kpiSlmArea">0</span><small>SLM* area (ha)</small></div>
@@ -191,18 +191,39 @@
 <footer>Data: Nationally masked terrestrial WWF HydroBASINS Level 12 IPT domain (n = 2,003; Flag05 = 1), InVEST v03/v04_SLM01 (SDR, NDR, AWY, SWY, Carbon), WDPA 2025 / Ducenne (Nov 2026) Tourism PA13, LGMSD PA 2025 (PBIS II TWG Update, Dec 2026).</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-<script src="data/data.js"></script>
-<script src="data/watersheds.js"></script>
-<script src="data/overlays.js"></script>
-<script src="app.js"></script>
-<div id="slmModal" class="slm-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="slmModalTitle">
+<script src="data/data.js?v=43"></script>
+<script src="data/watersheds.js?v=43"></script>
+<script src="data/overlays.js?v=43"></script>
+<script src="app.js?v=43"></script>
+<div id="slmModal" class="slm-modal-backdrop" style="display:none" role="dialog" aria-modal="true" aria-labelledby="slmModalTitle" onclick="if(event.target===this)window.closeSlmModal()">
   <div class="slm-modal-card">
     <div class="slm-modal-hdr">
       <h2 id="slmModalTitle">How <span class="slm-modal-hl">SLM*</span> Targeting &amp; Impacts Are Modeled</h2>
-      <button type="button" id="slmModalClose" class="slm-modal-close" aria-label="Close pop-up">&times;</button>
+      <button type="button" id="slmModalClose" class="slm-modal-close" aria-label="Close pop-up" onclick="window.closeSlmModal()">&times;</button>
     </div>
     <p id="slmModalBody" class="slm-modal-body">To focus Sustainable Land Management (SLM) investments where they can do the most good, we first exclude protected areas so the analysis targets working lands outside national parks and forest reserves. Within each individual hydroshed, we find the top 30% highest-polluting areas separately for nitrogen, phosphorus, and sediment, and then take the overlap (intersection) where all three rank in the top 30%. Finally, we re-run the InVEST models with updated land-management settings to simulate SLM practices on those targeted high-polluting spots and compare the results against baseline conditions to measure the change from baseline for each hydroshed.</p>
   </div>
 </div>
+<script>
+window.openSlmModal = function(e){
+  if(e){ e.preventDefault(); e.stopPropagation(); }
+  var m = document.getElementById("slmModal");
+  if(!m) return;
+  m.removeAttribute("hidden");
+  m.style.setProperty("display", "flex", "important");
+  var c = document.getElementById("slmModalClose");
+  if(c) c.focus();
+};
+window.closeSlmModal = function(){
+  var m = document.getElementById("slmModal");
+  if(!m) return;
+  m.style.setProperty("display", "none", "important");
+  var b = document.getElementById("slmBubble");
+  if(b) b.focus();
+};
+document.addEventListener("keydown", function(e){
+  if(e.key === "Escape") window.closeSlmModal();
+});
+</script>
 </body>
 </html>

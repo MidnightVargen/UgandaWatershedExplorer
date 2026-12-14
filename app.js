@@ -1584,46 +1584,8 @@ buildWeights();
 buildVars();
 var SLM_POPUP_TEXT = 'To focus Sustainable Land Management (SLM) investments where they can do the most good, we first exclude protected areas so the analysis targets working lands outside national parks and forest reserves. Within each individual hydroshed, we find the top 30% highest-polluting areas separately for nitrogen, phosphorus, and sediment, and then take the overlap (intersection) where all three rank in the top 30%. Finally, we re-run the InVEST models with updated land-management settings to simulate SLM practices on those targeted high-polluting spots and compare the results against baseline conditions to measure the change from baseline for each hydroshed.';
 (function initSlmPopup(){
-  var bubble = $("slmBubble");
-  var modal  = $("slmModal");
-  var closeB = $("slmModalClose");
   var bodyEl = $("slmModalBody");
   if(bodyEl) bodyEl.textContent = SLM_POPUP_TEXT;
-  function openModal(e){
-    if(e){ e.preventDefault(); e.stopPropagation(); }
-    if(!modal) return;
-    if(bodyEl) bodyEl.textContent = SLM_POPUP_TEXT;
-    modal.hidden = false;
-    modal.style.display = "flex";
-    if(closeB) closeB.focus();
-  }
-  function closeModal(){
-    if(!modal) return;
-    modal.hidden = true;
-    modal.style.display = "none";
-    if(bubble) bubble.focus();
-  }
-  if(bubble){
-    bubble.addEventListener("click", openModal);
-    bubble.addEventListener("keydown", function(e){
-      if(e.key === "Enter" || e.key === " "){
-        openModal(e);
-      }
-    });
-  }
-  document.addEventListener("click", function(e){
-    if(e.target && e.target.closest && e.target.closest("#slmBubble")){
-      openModal(e);
-      return;
-    }
-    if(modal && modal.style.display === "flex" && e.target === modal){
-      closeModal();
-    }
-  });
-  if(closeB) closeB.addEventListener("click", closeModal);
-  document.addEventListener("keydown", function(e){
-    if(e.key === "Escape" && modal && modal.style.display === "flex") closeModal();
-  });
 })();
 
 window._fit = true;
