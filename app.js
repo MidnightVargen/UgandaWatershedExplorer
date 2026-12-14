@@ -197,9 +197,6 @@ function syncHierarchy(){
   var wmz = $("fWmz").value;
   var sub1 = wmz === "all" ? W : W.filter(function(x){ return x.wmz === wmz; });
   fillSelect("fBasin", uniqueSorted(sub1.map(function(x){ return x.basin; })), true);
-  var basin = $("fBasin").value;
-  var sub2 = basin === "all" ? sub1 : sub1.filter(function(x){ return x.basin === basin; });
-  fillSelect("fCatchment", uniqueSorted(sub2.map(function(x){ return x.catchment; })), true);
 }
 fillSelect("fWmz", uniqueSorted(W.map(function(x){ return x.wmz; })), false);
 syncHierarchy();
@@ -357,7 +354,6 @@ $("fMinWsArea").oninput = function(){ update(); };
 $("fMinSlmArea").oninput = function(){ update(); };
 $("fWmz").onchange = function(){ syncHierarchy(); window._fit = true; update(); };
 $("fBasin").onchange = function(){ syncHierarchy(); window._fit = true; update(); };
-$("fCatchment").onchange = function(){ window._fit = true; update(); };
 $("btnNoTourism").onclick = function(){
   tourFilterBands = { 0: false, 25: false, 50: false, 100: false };
   renderTourismButtons();
@@ -426,7 +422,6 @@ $("resetBtn").onclick = function(){
   $("fWmz").value = "all";
   syncHierarchy();
   $("fBasin").value = "all";
-  $("fCatchment").value = "all";
   tourFilterBands = { 0: false, 25: false, 50: false, 100: false };
   renderTourismButtons();
   govCats = {
@@ -464,7 +459,6 @@ function filtered(){
 
   var wmz   = $("fWmz").value;
   var basin = $("fBasin").value;
-  var cat   = $("fCatchment").value;
   var q     = $("fSearch").value.trim().toLowerCase();
 
   return W.filter(function(w){
@@ -472,7 +466,6 @@ function filtered(){
     if(hasMinSlm && (w.slm_ha == null || w.slm_ha < minSlm)) return false;
     if(wmz !== "all" && w.wmz !== wmz) return false;
     if(basin !== "all" && w.basin !== basin) return false;
-    if(cat !== "all" && w.catchment !== cat) return false;
     if(!isNoTourismActive()){
       if(!tourFilterBands[w.pa_band]) return false;
     }
@@ -907,7 +900,6 @@ function update(){
   if(!isNaN(minSlmVal) && minSlmVal > 0) activeFilterCnt++;
   if($("fWmz").value !== "all")          activeFilterCnt++;
   if($("fBasin").value !== "all")        activeFilterCnt++;
-  if($("fCatchment").value !== "all")    activeFilterCnt++;
   if(!isNoTourismActive())               activeFilterCnt++;
   if(hasAnyGovFilter())                  activeFilterCnt++;
   if($("fSearch").value.trim() !== "")   activeFilterCnt++;
@@ -1317,7 +1309,6 @@ function buildWorkbookExport(){
     ["Tourism PA13 distance filter",  activeTourLabels.length ? activeTourLabels.join(", ") : "No Tourism filter"],
     ["WMZ",                           $("fWmz").value],
     ["Basin",                         $("fBasin").value],
-    ["Catchment",                     $("fCatchment").value],
     ["Government Institutions filter",               (function(){
       var sc = Object.keys(govCats).filter(function(k){ return !!govCats[k]; });
       return sc.length ? sc.join(", ") : "None (all hydrosheds)";
@@ -1598,33 +1589,40 @@ var SLM_POPUP_TEXT = 'To focus Sustainable Land Management (SLM) investments whe
   var closeB = $("slmModalClose");
   var bodyEl = $("slmModalBody");
   if(bodyEl) bodyEl.textContent = SLM_POPUP_TEXT;
-  function openModal(){
+  function openModal(e){
+    if(e){ e.preventDefault(); e.stopPropagation(); }
     if(!modal) return;
+    if(bodyEl) bodyEl.textContent = SLM_POPUP_TEXT;
     modal.hidden = false;
+    modal.style.display = "flex";
     if(closeB) closeB.focus();
   }
   function closeModal(){
     if(!modal) return;
     modal.hidden = true;
+    modal.style.display = "none";
     if(bubble) bubble.focus();
   }
   if(bubble){
     bubble.addEventListener("click", openModal);
     bubble.addEventListener("keydown", function(e){
       if(e.key === "Enter" || e.key === " "){
-        e.preventDefault();
-        openModal();
+        openModal(e);
       }
     });
   }
+  document.addEventListener("click", function(e){
+    if(e.target && e.target.closest && e.target.closest("#slmBubble")){
+      openModal(e);
+      return;
+    }
+    if(modal && modal.style.display === "flex" && e.target === modal){
+      closeModal();
+    }
+  });
   if(closeB) closeB.addEventListener("click", closeModal);
-  if(modal){
-    modal.addEventListener("click", function(e){
-      if(e.target === modal) closeModal();
-    });
-  }
   document.addEventListener("keydown", function(e){
-    if(e.key === "Escape" && modal && !modal.hidden) closeModal();
+    if(e.key === "Escape" && modal && modal.style.display === "flex") closeModal();
   });
 })();
 
