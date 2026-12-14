@@ -242,6 +242,7 @@ function renderTourismButtons(){
       state.vars[vi].include = !state.vars[vi].include;
       renderTourismButtons();
       buildVars();
+      window._fit = true;
       update();
     };
   });
@@ -359,7 +360,7 @@ $("btnNoTourism").onclick = function(){
   syncNoTourismBtn();
   update();
 };
-["fTourism", "fInstCap"].forEach(function(id){ $(id).onchange = function(){ window._fit = true; update(); }; });
+$("fInstCap").onchange = function(){ window._fit = true; update(); };
 ["colorBy", "fillOpacity", "fTier"].forEach(function(id){ $(id).onchange = update; });
 $("fSearch").oninput = function(){ window._fit = true; update(); };
 ["ovDistricts", "ovPa13", "ovWmz", "ovBasins", "ovLabels"].forEach(function(id){
@@ -373,7 +374,6 @@ $("resetBtn").onclick = function(){
   syncHierarchy();
   $("fBasin").value = "all";
   $("fCatchment").value = "all";
-  $("fTourism").value = "all";
   syncNoTourismBtn();
   $("fInstCap").value = "all";
   $("fTier").value = "all";
@@ -405,7 +405,9 @@ function filtered(){
   var wmz   = $("fWmz").value;
   var basin = $("fBasin").value;
   var cat   = $("fCatchment").value;
-  var tour  = $("fTourism").value;
+  var activeTourKeys = state.vars.filter(function(v){
+    return v.pillar === "Tourism" && v.include;
+  }).map(function(v){ return v.key; });
   var ic    = $("fInstCap").value;
   var q     = $("fSearch").value.trim().toLowerCase();
 
@@ -415,12 +417,9 @@ function filtered(){
     if(wmz !== "all" && w.wmz !== wmz) return false;
     if(basin !== "all" && w.basin !== basin) return false;
     if(cat !== "all" && w.catchment !== cat) return false;
-    if(tour !== "all"){
-      if(tour === "0" && w.PA13_000km !== 1) return false;
-      if(tour === "25" && w.PA13_025km !== 1) return false;
-      if(tour === "50" && w.PA13_050km !== 1) return false;
-      if(tour === "100" && w.PA13_100km !== 1) return false;
-      if(tour === "outside" && w.PA13_100km !== 0) return false;
+    if(activeTourKeys.length > 0){
+      var matchesTour = activeTourKeys.some(function(k){ return w[k] === 1; });
+      if(!matchesTour) return false;
     }
     if(ic !== "all"){
       if(ic === "rated" && w.InstCap_v01 === "No Data") return false;
@@ -519,7 +518,7 @@ function fmtVal(val, fmt, w){
 }
 
 function ramp(t){
-  var c = [[29,78,216],[56,152,218],[198,219,232],[186,134,92],[101,50,20]];
+  var c = [[101,50,20],[186,134,92],[198,219,232],[56,152,218],[29,78,216]];
   var k = Math.min(3.999, Math.max(0, t) * 4), i = Math.floor(k), f = k - i;
   var r = c[i].map(function(v, j){ return Math.round(v + (c[i+1][j] - v) * f); });
   return "rgb(" + r.join(",") + ")";
@@ -1342,7 +1341,6 @@ function buildWorkbookExport(){
     "WMZ: " + $("fWmz").value,
     "Basin: " + $("fBasin").value,
     "Catchment: " + $("fCatchment").value,
-    "Tourism tier filter: " + $("fTourism").value,
     "Institutional capacity filter: " + $("fInstCap").value,
     "Priority tier filter: " + $("fTier").value,
     "Search query: " + ($("fSearch").value.trim() || "(none)"),

@@ -12,14 +12,14 @@
 <header>
   <div>
     <h1>Uganda Watershed Prioritization</h1>
-    <p>Multi-criteria scoring of 2,003 terrestrial Level 12 sub-watersheds (InVEST v03/v04_SLM01, LGMSD PA 2025 &amp; Tourism PA13) &mdash; filter, re-weight and map priorities</p>
+    <p>Multi-criteria scoring of 2,003 terrestrial Level 12 sub-watersheds &mdash; filter, re-weight and map priorities</p>
   </div>
   <div class="kpis">
     <div><span id="kpiSlmArea">0</span><small>SLM area (ha)</small></div>
     <div><span id="kpiChgN">0</span><small>&Delta; N export (kg/yr)</small></div>
     <div><span id="kpiChgP">0</span><small>&Delta; P export (kg/yr)</small></div>
     <div><span id="kpiChgSed">0</span><small>&Delta; Sediment (t/yr)</small></div>
-    <div class="kpi-sep"><span id="kpiN">0</span><small>shown (<span id="kpiArea">0.0</span>M ha)</small></div>
+    <div class="kpi-sep"><span id="kpiN">0</span><small>shown (with filters applier) (<span id="kpiArea">0.0</span>M ha)</small></div>
     <div><span id="kpiT1">0</span><small>Tier 1 (top 10%)</small></div>
     <div><span id="kpiCrit">0</span><small>active criteria</small></div>
   </div>
@@ -74,16 +74,6 @@
       <button type="button" id="btnNoTourism" class="filter-toggle-btn" aria-pressed="false" title="Turn off all km-based Tourism variables in the priority score">
         No Tourism filter
       </button>
-      <label>Tourism potential tier (13 visited PAs)
-        <select id="fTourism">
-          <option value="all">(All watersheds)</option>
-          <option value="0">Direct overlap (0 km)</option>
-          <option value="25">Within 25 km</option>
-          <option value="50">Within 50 km</option>
-          <option value="100">Within 100 km</option>
-          <option value="outside">Outside 100 km</option>
-        </select>
-      </label>
       <div class="overlay-list">
         <label class="ov-item">
           <input type="checkbox" id="ovPa13">
