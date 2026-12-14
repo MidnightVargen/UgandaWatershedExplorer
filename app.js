@@ -605,7 +605,7 @@ function legendHtml(mode, maxS){
     score:   "Priority score",
     wmz:     "Water Management Zone",
     tourism: "Tourism potential (PA13)",
-    instcap: "Institutional capacity (LGMSD 2025)"
+    instcap: "Government Institutions (LGMSD 2025)"
   }[mode];
   var h = "<b>" + title + "</b>";
   if(mode === "tier"){
@@ -1328,7 +1328,7 @@ function buildWorkbookExport(){
     ["WMZ",                           $("fWmz").value],
     ["Basin",                         $("fBasin").value],
     ["Catchment",                     $("fCatchment").value],
-    ["Institutional capacity filter",               (function(){
+    ["Government Institutions filter",               (function(){
       var parts = [];
       if(onlyEvalDistrict) parts.push("Evaluated district centroids only");
       var sc = Object.keys(govCats).filter(function(k){ return !!govCats[k]; });

@@ -107,10 +107,11 @@ footer{font-size:11px;color:#52606d;padding:5px 14px;background:#e8f0e5}
   #map{height:100%;min-height:420px;width:100%}
 }
 
-/* Pillar-matched filter section accents (matching .vgroup colors in Variables) */
-.fsec-hydro{color:#1565C0;border-bottom-color:#90CAF9}
-.fsec-tour{color:#00838F;border-bottom-color:#80DEEA}
-.fsec-gov{color:#6A1B9A;border-bottom-color:#CE93D8}
+/* Pillar-matched filter section bars (matching .vgroup colored background bar with white text) */
+.fsec-hydro,.fsec-tour,.fsec-gov{color:#fff;border-bottom:0;border-radius:4px;padding:5px 8px;margin:12px 0 8px}
+.fsec-hydro{background:#1565C0}
+.fsec-tour{background:#00838F}
+.fsec-gov{background:#6A1B9A}
 .fsec-tour + .tour-filter-box .tour-toggles-lbl{color:#006972}
 .fsec-tour + .tour-filter-box .tbuf-btn{border-color:#80DEEA;color:#005f68;background:#f4fbfc}
 .fsec-tour + .tour-filter-box .tbuf-btn:hover{border-color:#00838F;background:#e0f7fa}
@@ -129,3 +130,4 @@ footer{font-size:11px;color:#52606d;padding:5px 14px;background:#e8f0e5}
 .gov-dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex-shrink:0;border:1px solid rgba(0,0,0,.25)}
 .gov-clear-btn{border-color:#6A1B9A;background:#fff;color:#6A1B9A;margin-bottom:8px;font-size:11.5px;padding:5px 8px}
 .gov-clear-btn:hover{background:#f3e5f5}
+.gov-clear-btn.active{background:#6A1B9A;color:#fff;border-color:#4A148C}
