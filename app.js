@@ -69,6 +69,11 @@ baseMaps["OpenStreetMap"].addTo(map);
 L.control.layers(baseMaps, null, { position: "topleft" }).addTo(map);
 L.control.scale({ metric: true, imperial: false, position: "bottomright" }).addTo(map);
 
+// Dedicated elevated pane & Canvas renderer so the 4 boundary overlays always draw on top of watershed polygons
+var ovPane = map.createPane("boundaryOverlaysPane");
+ovPane.style.zIndex = 450;
+var ovRenderer = L.canvas({ padding: 0.5, pane: "boundaryOverlaysPane" });
+
 // Shared Canvas renderer & persistent polygon layers (built once for fast re-styling)
 var polyRenderer = L.canvas({ padding: 0.5 });
 var polyGroup = L.layerGroup().addTo(map);
@@ -757,7 +762,8 @@ function initOverlayLayers(){
     fc.features.forEach(function(feat){
       var props = feat.properties || {};
       var lyr = L.geoJSON(feat, {
-        renderer: polyRenderer,
+        pane: "boundaryOverlaysPane",
+        renderer: ovRenderer,
         style: {
           color: st.color,
           weight: st.weight,
@@ -781,11 +787,12 @@ function initOverlayLayers(){
 }
 
 function syncOverlaysAndLabels(){
+  // Order from broadest to finest so smaller boundaries draw cleanly on top of broader ones, all above watersheds
   var checks = [
-    ["ovDistricts", "districtsInstCap"],
-    ["ovPa13",      "pa13"],
     ["ovWmz",       "wmz"],
-    ["ovBasins",    "basins"]
+    ["ovBasins",    "basins"],
+    ["ovPa13",      "pa13"],
+    ["ovDistricts", "districtsInstCap"]
   ];
   var activeKeys = [];
   checks.forEach(function(pair){
@@ -793,6 +800,7 @@ function syncOverlaysAndLabels(){
     var on = !!(cb && cb.checked);
     if(on){
       if(!map.hasLayer(grp)) map.addLayer(grp);
+      grp.eachLayer(function(l){ if(l.bringToFront) l.bringToFront(); });
       activeKeys.push(key);
     } else if(map.hasLayer(grp)){
       map.removeLayer(grp);
@@ -883,6 +891,13 @@ function update(){
     } else if(inMap[w.id]){
       polyGroup.removeLayer(lyr);
       inMap[w.id] = false;
+    }
+  });
+
+  ["wmz", "basins", "pa13", "districtsInstCap"].forEach(function(k){
+    var grp = ovLayers[k];
+    if(grp && map.hasLayer(grp)){
+      grp.eachLayer(function(l){ if(l.bringToFront) l.bringToFront(); });
     }
   });
 
