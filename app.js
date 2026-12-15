@@ -72,6 +72,7 @@ L.control.scale({ metric: true, imperial: false, position: "bottomright" }).addT
 // Dedicated elevated pane & Canvas renderer so the 4 boundary overlays always draw on top of watershed polygons
 var ovPane = map.createPane("boundaryOverlaysPane");
 ovPane.style.zIndex = 450;
+ovPane.style.pointerEvents = "none";
 var ovRenderer = L.canvas({ padding: 0.5, pane: "boundaryOverlaysPane" });
 
 // Shared Canvas renderer & persistent polygon layers (built once for fast re-styling)
@@ -760,10 +761,10 @@ function initOverlayLayers(){
     if(!fc || !fc.features || !grp) return;
     grp.clearLayers();
     fc.features.forEach(function(feat){
-      var props = feat.properties || {};
       var lyr = L.geoJSON(feat, {
         pane: "boundaryOverlaysPane",
         renderer: ovRenderer,
+        interactive: false,
         style: {
           color: st.color,
           weight: st.weight,
@@ -773,13 +774,6 @@ function initOverlayLayers(){
           fillOpacity: st.fillOpacity,
           dashArray: st.dashArray
         }
-      });
-      lyr.eachLayer(function(sub){
-        sub.on("click", function(ev){
-          L.DomEvent.stopPropagation(ev);
-          if(measuring){ addMeasurePt(ev.latlng); return; }
-          L.popup({ maxWidth: 320 }).setLatLng(ev.latlng).setContent(buildOverlayPopHtml(props)).openOn(map);
-        });
       });
       lyr.addTo(grp);
     });
