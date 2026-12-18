@@ -29,9 +29,9 @@ var TOUR_COL = {
   999: ["Outside 100 km",    "#cfd8dc"]
 };
 var INST_COL = {
-  "Highly Satisfactory":     "#1b5e20",
-  "Moderately Satisfactory": "#f57c00",
-  "Below CAPS":              "#c62828",
+  "Well Above Average":     "#1b5e20",
+  "Above Average": "#f57c00",
+  "Below Average":              "#c62828",
   "No Data":                 "#cfd8dc"
 };
 
@@ -40,9 +40,9 @@ var DEF = JSON.parse(JSON.stringify(M));
 var state = JSON.parse(JSON.stringify(M));
 var tourFilterBands = { 0: false, 25: false, 50: false, 100: false };
 var govCats = {
-  "Highly Satisfactory": false,
-  "Moderately Satisfactory": false,
-  "Below CAPS": false
+  "Well Above Average": false,
+  "Above Average": false,
+  "Below Average": false
 };
 
 // Lookup watershed record by Lev12_ID
@@ -367,18 +367,18 @@ $("btnNoTourism").onclick = function(){
   update();
 };
 var GOV_CAT_BTNS = [
-  { id: "btnGovHighly", cat: "Highly Satisfactory" },
-  { id: "btnGovMod",    cat: "Moderately Satisfactory" },
-  { id: "btnGovBelow",  cat: "Below CAPS" }
+  { id: "btnGovHighly", cat: "Well Above Average" },
+  { id: "btnGovMod",    cat: "Above Average" },
+  { id: "btnGovBelow",  cat: "Below Average" }
 ];
 function hasAnyGovFilter(){
   return Object.keys(govCats).some(function(k){ return !!govCats[k]; });
 }
 function syncGovernanceBtns(){
   var dotCol = {
-    "Highly Satisfactory": "#1b5e20",
-    "Moderately Satisfactory": "#f57c00",
-    "Below CAPS": "#c62828"
+    "Well Above Average": "#1b5e20",
+    "Above Average": "#f57c00",
+    "Below Average": "#c62828"
   };
   GOV_CAT_BTNS.forEach(function(item){
     var b = $(item.id);
@@ -393,7 +393,7 @@ function syncGovernanceBtns(){
     var anyOn = hasAnyGovFilter();
     clrBtn.classList.toggle("active", !anyOn);
     clrBtn.setAttribute("aria-pressed", (!anyOn) ? "true" : "false");
-    clrBtn.innerHTML = (!anyOn ? "&#10003; " : "") + "Clear all Government Institutions filters";
+    clrBtn.innerHTML = (!anyOn ? "&#10003; " : "") + "Clear all Government Institution Scoring filters";
   }
 }
 GOV_CAT_BTNS.forEach(function(item){
@@ -408,9 +408,9 @@ GOV_CAT_BTNS.forEach(function(item){
 });
 $("btnClearGov").onclick = function(){
   govCats = {
-    "Highly Satisfactory": false,
-    "Moderately Satisfactory": false,
-    "Below CAPS": false
+    "Well Above Average": false,
+    "Above Average": false,
+    "Below Average": false
   };
   syncGovernanceBtns();
   window._fit = true;
@@ -431,9 +431,9 @@ $("resetBtn").onclick = function(){
   tourFilterBands = { 0: false, 25: false, 50: false, 100: false };
   renderTourismButtons();
   govCats = {
-    "Highly Satisfactory": false,
-    "Moderately Satisfactory": false,
-    "Below CAPS": false
+    "Well Above Average": false,
+    "Above Average": false,
+    "Below Average": false
   };
   syncGovernanceBtns();
   $("fTier").value = "all";
